@@ -10,12 +10,13 @@ struct IPAddress {
   uint8_t operator[](size_t index) const { const unsigned bytes[]{a,b,c,d}; return static_cast<uint8_t>(bytes[index]); }
 };
 constexpr int WIFI_AP = 1;
+constexpr int WIFI_OFF = 0;
 struct FakeWiFi {
   std::string ssid;
-  bool failMode=false, failConfig=false, failAP=false, running=false;
+  bool failOff=false, failMode=false, failConfig=false, failAP=false, running=false;
   int disconnects=0;
   IPAddress address, gateway, mask, leaseStart, dns;
-  bool mode(int mode) { return mode == WIFI_AP && !failMode; }
+  bool mode(int mode) { return (mode == WIFI_OFF && !failOff) || (mode == WIFI_AP && !failMode); }
   bool softAPConfig(IPAddress ip, IPAddress gw, IPAddress subnet, IPAddress lease, IPAddress dnsServer) {
     address=ip; gateway=gw; mask=subnet; leaseStart=lease; dns=dnsServer;
     return !failConfig;

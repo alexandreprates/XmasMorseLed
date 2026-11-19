@@ -29,14 +29,14 @@
 <div class="speed"><div class="speed-head"><label for="wpm">Velocidade</label><div class="number"><input id="wpm" name="wpm" type="number" inputmode="numeric" min="5" max="40" step="1" value="25" aria-describedby="speed-hint wpm-error"><span class="unit">PPM</span></div></div>
 <input id="speed-range" type="range" min="5" max="40" step="1" value="25" aria-label="Ajustar velocidade" aria-describedby="speed-hint">
 <div class="scale"><span>5 · Mais lento</span><span>Mais rápido · 40</span></div><p class="hint" id="speed-hint">Palavras por minuto na transmissão Morse.</p><p id="wpm-error" class="field-error" hidden></p></div>
-<div class="actions"><button id="save" class="save" type="submit">Salvar</button><p class="hint">As configurações ficam salvas mesmo depois de desligar.</p></div>
+<div class="actions"><button id="save" class="save" type="submit">Salvar e voltar às luzes</button><p class="hint">Ao salvar, o Wi-Fi desliga e as luzes voltam.</p></div>
 </fieldset>
 </form>
 <p id="notice" class="notice" data-kind="loading" role="status" aria-live="polite">Carregando configurações…</p>
 <button id="retry" class="retry" type="button" hidden>Tentar carregar novamente</button>
 <noscript>Ative o JavaScript do navegador para configurar as luzes.</noscript>
 </section>
-<aside aria-label="Configuração atual"><div class="status-panel"><div class="status-top"><span id="connection-dot" class="dot" aria-hidden="true"></span><span id="connection">Conectando ao dispositivo</span></div><p class="eyebrow">MENSAGEM CONFIGURADA</p><p id="current-message" class="current-message">—</p><div class="current-speed"><strong id="current-speed">—</strong> palavras / minuto</div></div><div class="connection-note"><strong>Conexão direta, sem internet.</strong>As luzes continuam piscando quando você desconecta. Para editar, volte à rede XmasMorseLed e abra 192.168.4.1.</div></aside>
+<aside aria-label="Configuração atual"><div class="status-panel"><div class="status-top"><span id="connection-dot" class="dot" aria-hidden="true"></span><span id="connection">Conectando ao dispositivo</span></div><p class="eyebrow">MENSAGEM CONFIGURADA</p><p id="current-message" class="current-message">—</p><div class="current-speed"><strong id="current-speed">—</strong> palavras / minuto</div></div><div class="connection-note"><strong>Conexão direta, sem internet.</strong>Salve ou segure o botão por 2 segundos para voltar às luzes. Para editar, segure o botão por 2 segundos, entre na rede XmasMorseLed e abra 192.168.4.1. Sem interação por 5 minutos, as luzes voltam.</div></aside>
 </div>
 </main>
 <footer><span>Feito para iluminar boas mensagens.</span><span class="morse-mark" aria-label="Morse">· · · &nbsp; — — — &nbsp; · · ·</span></footer>
@@ -45,13 +45,21 @@
 'use strict';
 const byId = id => document.getElementById(id);
 const fields = byId('fields'), message = byId('message'), wpm = byId('wpm'), range = byId('speed-range');
-let busy = false, loaded = false;
+let busy = false, loaded = false, finished = false;
+let lastActivity = -Infinity;
+function activity() {
+  const now = performance.now();
+  if (!loaded || finished || busy || now - lastActivity < 15000) return;
+  lastActivity = now;
+  fetch("/api/activity", {method: "POST", cache: "no-store"}).catch(() => {});
+}
+for (const event of ["input", "pointerdown", "keydown"]) fields.addEventListener(event, activity);
 function notice(text, kind) { byId('notice').textContent = text; byId('notice').dataset.kind = kind; }
 function connection(online) { byId('connection').textContent = online ? 'Conectado ao dispositivo' : 'Sem conexão com o dispositivo'; byId('connection-dot').dataset.state = online ? 'online' : 'offline'; }
 function fieldError(field, text = '') { const output = byId(field + '-error'); output.textContent = text; output.hidden = !text; byId(field).setAttribute('aria-invalid', String(Boolean(text))); }
 function counter() { byId('counter').textContent = `${message.value.length} / 120`; }
 function showCurrent(config) { byId('current-message').textContent = config.message; byId('current-speed').textContent = config.wpm; }
-function setBusy(value) { busy = value; fields.disabled = value || !loaded; byId('save').textContent = value && loaded ? 'Salvando…' : 'Salvar'; byId('retry').disabled = value; }
+function setBusy(value) { busy = value; fields.disabled = value || !loaded || finished; byId('save').textContent = value && loaded ? 'Salvando…' : 'Salvar e voltar às luzes'; byId('retry').disabled = value; }
 async function request(options) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6000);
@@ -89,10 +97,12 @@ byId('config-form').addEventListener('submit', async event => {
   try {
     const config = await request({method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({message: message.value, wpm: String(speed)})});
     message.value = config.message; wpm.value = range.value = config.wpm; counter(); showCurrent(config);
-    notice('Configuração salva. A mensagem recomeçou.', 'success');
+    finished = true;
+    notice('Configuração salva. O Wi-Fi será desligado e as luzes voltarão.', 'success');
+    byId('connection').textContent = 'Configuração concluída';
   } catch (error) {
     if (error.server) { if (error.field === 'message' || error.field === 'wpm') fieldError(error.field, error.message); notice(error.message, 'error'); }
-    else { connection(false); notice('Sem conexão. Seus campos foram mantidos. Reconecte à rede e tente salvar novamente.', 'error'); }
+    else { connection(false); notice('Confirmação não recebida. Seus campos foram mantidos. Reabra o modo de configuração pelo botão para conferir se os valores foram salvos.', 'error'); }
   } finally { setBusy(false); }
 });
 load();

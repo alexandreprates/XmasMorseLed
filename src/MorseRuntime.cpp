@@ -22,7 +22,9 @@ bool MorseRuntime::begin(const Settings& initial) {
 }
 
 bool MorseRuntime::apply(const Settings& settings) {
-  return ready && isCanonical(settings) && xQueueOverwrite(queue, &settings) == pdPASS;
+  if (!ready || !isCanonical(settings) || xQueueOverwrite(queue, &settings) != pdPASS) return false;
+  pauseRequested.store(false);
+  return true;
 }
 
 void MorseRuntime::run(void* context) {
@@ -31,7 +33,13 @@ void MorseRuntime::run(void* context) {
   transmitter.begin([](bool high, void*) { digitalWrite(MORSE_OUTPUT_PIN, high ? HIGH : LOW); });
   Settings next;
   while (true) {
-    if (xQueueReceive(self.queue, &next, 0) == pdTRUE) transmitter.configure(next, millis());
+    if (self.pauseRequested.load()) {
+      transmitter.stop();
+      self.paused.store(true);
+    } else {
+      if (xQueueReceive(self.queue, &next, 0) == pdTRUE) transmitter.configure(next, millis());
+      self.paused.store(false);
+    }
     transmitter.update(millis());
     vTaskDelay(1);
   }

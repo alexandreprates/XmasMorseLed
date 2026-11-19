@@ -64,3 +64,8 @@ void MorseTransmitter::update(uint32_t nowMs) {
     duration = 3U * unit;
   }
 }
+
+void MorseTransmitter::stop() {
+  active = false;
+  setOutput(false);
+}

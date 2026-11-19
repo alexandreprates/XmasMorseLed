@@ -13,6 +13,8 @@ with sync_playwright() as playwright:
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     errors = []
     external_requests = []
+    activity_requests = []
+    page.on("request", lambda request: activity_requests.append(request.url) if request.url.endswith("/api/activity") else None)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: external_requests.append(request.url) if not request.url.startswith(URL) else None)
     response = page.request.post(URL + "/api/config", form={"message": "FELIZ NATAL!", "wpm": "25"})
@@ -25,7 +27,8 @@ with sync_playwright() as playwright:
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path=str(OUTPUT / f"ui-{label}.png"), full_page=True)
     # Client validation: rejected data is not posted and remains editable.
-    page.locator("#message").fill("Feliz Natal, você!")
+    with page.expect_request(URL + "/api/activity"):
+        page.locator("#message").fill("Feliz Natal, você!")
     page.locator("#save").click()
     expect(page.locator("#message-error")).to_be_visible()
     expect(page.locator("#message")).to_have_value("Feliz Natal, você!")
@@ -39,12 +42,13 @@ with sync_playwright() as playwright:
     page.locator("#wpm").fill("12.5")
     page.locator("#save").click()
     expect(page.locator("#wpm-error")).to_be_visible()
+    assert len(activity_requests) == 1, "Rapid interactions must be throttled"
     page.locator("#wpm").fill("12")
     expect(page.locator("#speed-range")).to_have_value("12")
     page.locator("#speed-range").fill("40")
     expect(page.locator("#wpm")).to_have_value("40")
     page.locator("#save").click()
-    expect(page.locator("#notice")).to_have_text("Configuração salva. A mensagem recomeçou.")
+    expect(page.locator("#notice")).to_have_text("Configuração salva. O Wi-Fi será desligado e as luzes voltarão.")
     expect(page.locator("#message")).to_have_value("BOAS FESTAS!")
     expect(page.locator("#current-message")).to_have_text("BOAS FESTAS!")
     page.reload()
@@ -55,6 +59,8 @@ with sync_playwright() as playwright:
     page.locator("#save").click()
     expect(page.locator("#current-message")).to_have_text("E" * 120)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.reload()
+    expect(page.locator("#save")).to_be_enabled()
     # A slow save disables inputs and ignores a second submission.
     held = []
     def hold(route):
@@ -67,8 +73,10 @@ with sync_playwright() as playwright:
     page.evaluate("document.getElementById('config-form').requestSubmit()")
     assert len(held) == 1
     held.pop().continue_()
-    expect(page.locator("#notice")).to_have_text("Configuração salva. A mensagem recomeçou.")
+    expect(page.locator("#notice")).to_have_text("Configuração salva. O Wi-Fi será desligado e as luzes voltarão.")
     page.unroute("**/api/config", hold)
+    page.reload()
+    expect(page.locator("#save")).to_be_enabled()
     # Server/storage failure preserves draft and previous saved summary.
     def fail_storage(route):
         route.fulfill(status=500, content_type="application/json", body='{"message":"Não foi possível salvar. A configuração anterior foi mantida."}')
@@ -89,7 +97,8 @@ with sync_playwright() as playwright:
     page.screenshot(path=str(OUTPUT / "ui-offline.png"), full_page=True)
     page.unroute("**/api/config")
     page.locator("#save").click()
-    expect(page.locator("#notice")).to_have_text("Configuração salva. A mensagem recomeçou.")
+    expect(page.locator("#notice")).to_have_text("Configuração salva. O Wi-Fi será desligado e as luzes voltarão.")
+    expect(page.locator("#save")).to_be_disabled()
     # Initial connection failure offers retry, without loading fake defaults.
     page.route("**/api/config", lambda route: route.abort())
     page.reload()

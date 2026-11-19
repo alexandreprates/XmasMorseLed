@@ -8,6 +8,7 @@ public:
   using Output = void (*)(bool high, void* context);
   void begin(Output output, void* context = nullptr);
   bool configure(const Settings& settings, uint32_t nowMs);
+  void stop();
   void update(uint32_t nowMs);
   bool isReady() const { return active; }
 

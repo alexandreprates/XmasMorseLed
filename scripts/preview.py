@@ -49,6 +49,9 @@ def main():
                     self.reply(404, '{"error":"not_found"}')
 
             def do_POST(self):
+                if self.path == "/api/activity":
+                    self.reply(204, "")
+                    return
                 if self.path != "/api/config":
                     self.reply(404, '{"error":"not_found"}')
                     return

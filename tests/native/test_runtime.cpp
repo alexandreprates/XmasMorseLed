@@ -166,7 +166,22 @@ void pinMode(uint8_t pin, uint8_t mode) {
   assert(!kernel.edges.empty() && !kernel.edges.back().second);
 }
 
+void testPauseAcknowledgement() {
+  kernel = {};
+  MorseRuntime runtime;
+  assert(runtime.begin(settingsFor("T",40)));
+  kernel.onTick = [&]( ) {
+    if(kernel.now == 220) { runtime.requestPause(); assert(!runtime.isPaused()); }
+    if(kernel.now == 221) { assert(runtime.isPaused() && !kernel.edges.back().second); }
+    if(kernel.now == 500) assert(runtime.apply(settingsFor("E",40)));
+  };
+  runUntil(740);
+  const std::vector<std::pair<uint32_t,bool>> expected{{0,false},{210,true},{220,false},{710,true},{740,false}};
+  assert(kernel.edges == expected);
+}
+
 int main() {
+  testPauseAcknowledgement();
   testInitializationFailures();
   testLatestSettingsInterruptAndCopy();
   testRejectedUpdatesPreservePlayback();

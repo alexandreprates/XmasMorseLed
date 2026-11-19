@@ -2,6 +2,7 @@
 #define MORSE_RUNTIME_H
 
 #include "Settings.h"
+#include <atomic>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
@@ -11,11 +12,15 @@ class MorseRuntime {
 public:
   bool begin(const Settings& initial);
   bool apply(const Settings& settings);
+  void requestPause() { paused.store(false); pauseRequested.store(true); }
+  bool isPaused() const { return paused.load(); }
   bool isReady() const { return ready; }
 private:
   static void run(void* context);
   QueueHandle_t queue = nullptr;
   bool ready = false;
+  std::atomic<bool> pauseRequested{false};
+  std::atomic<bool> paused{false};
 };
 
 #endif

@@ -6,6 +6,10 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <functional>
+#include <thread>
+#include <mutex>
+#include <condition_variable>
 #include <vector>
 
 FakeWiFi WiFi;
@@ -13,9 +17,13 @@ FakeSerial Serial;
 FakeDns dnsState;
 std::vector<httpd_uri_t> routes;
 httpd_config_t httpOptions{};
-bool failHttpStart = false;
+bool failHttpStart = false, failHttpStop = false, failSend = false;
+std::function<void()> onStop, onSend;
 int failRegistration = -1, httpStarts = 0, httpStops = 0;
 int applied = 0;
+uint32_t clockNow = 100;
+unsigned long millis() { return clockNow; }
+void delay(unsigned long duration) { clockNow += duration; }
 bool MorseRuntime::begin(const Settings&) { ready = true; return true; }
 bool MorseRuntime::apply(const Settings&) { ++applied; return ready; }
 struct Request {
@@ -33,7 +41,9 @@ esp_err_t httpd_start(httpd_handle_t* server, const httpd_config_t* options) {
   return failHttpStart ? ESP_FAIL : ESP_OK;
 }
 esp_err_t httpd_stop(httpd_handle_t server) {
-  assert(server == &routes); ++httpStops; routes.clear(); return ESP_OK;
+  assert(server == &routes); if(failHttpStop) return ESP_FAIL;
+  if(onStop) { auto callback=onStop; onStop=nullptr; callback(); }
+  ++httpStops; routes.clear(); return ESP_OK;
 }
 esp_err_t httpd_register_uri_handler(httpd_handle_t, const httpd_uri_t* route) {
   if (static_cast<int>(routes.size()) == failRegistration) return ESP_FAIL;
@@ -47,7 +57,7 @@ bool httpd_uri_match_wildcard(const char* pattern, const char* uri, size_t lengt
 esp_err_t httpd_resp_set_status(httpd_req_t* r, const char* status) { state(r).status=status; return ESP_OK; }
 esp_err_t httpd_resp_set_type(httpd_req_t* r, const char* type) { state(r).type=type; return ESP_OK; }
 esp_err_t httpd_resp_set_hdr(httpd_req_t* r, const char* key, const char* value) { state(r).responseHeaders[key]=value; return ESP_OK; }
-esp_err_t httpd_resp_send(httpd_req_t* r, const char* body, ssize_t size) { assert(size > 0); state(r).response.assign(body,size); return ESP_OK; }
+esp_err_t httpd_resp_send(httpd_req_t* r, const char* body, ssize_t size) { assert(size >= 0); if(onSend) onSend(); state(r).response.assign(body,size); return failSend ? ESP_FAIL : ESP_OK; }
 size_t httpd_req_get_hdr_value_len(httpd_req_t* r, const char* key) { return state(r).headers[key].size(); }
 esp_err_t httpd_req_get_hdr_value_str(httpd_req_t* r, const char* key, char* value, size_t size) {
   const auto& text=state(r).headers[key];
@@ -94,7 +104,7 @@ void testStartupFailures() {
     assert(httpStops == (failure >= 4 ? 1 : 0));
     WiFi.failMode = WiFi.failConfig = WiFi.failAP = failHttpStart = false;
     failRegistration = -1;
-    assert(server.begin() && WiFi.running && dnsState.running && routes.size() == 4);
+    assert(server.begin() && WiFi.running && dnsState.running && routes.size() == 5);
   }
   // DNS bind failure must leave the direct HTTP URL usable.
   WiFi = {}; dnsState = {}; routes.clear(); httpStarts = 0; httpStops = 0;
@@ -123,7 +133,7 @@ void testPortal(ConfigurationServer& server, Storage& storage) {
   dnsState.handler(malformed);
   assert(malformed.response.empty());
   const int starts = httpStarts, dnsStarts = dnsState.starts;
-  assert(server.begin() && httpStarts == starts && dnsState.starts == dnsStarts && routes.size() == 4);
+  assert(server.begin() && httpStarts == starts && dnsState.starts == dnsStarts && routes.size() == 5);
   assert(httpOptions.uri_match_fn == httpd_uri_match_wildcard);
   for (const char* path : {"/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
                            "/connecttest.txt", "/ncsi.txt", "/redirect", "/canonical.html",
@@ -158,7 +168,7 @@ int main() {
   Storage storage; Configuration configuration(storage); MorseRuntime runtime;
   runtime.begin(configuration.current());
   ConfigurationServer server(configuration,runtime);
-  assert(server.begin() && routes.size()==4 && WiFi.ssid=="XmasMorseLed-030405");
+  assert(server.begin() && routes.size()==5 && WiFi.ssid=="XmasMorseLed-030405");
   testPortal(server, storage);
   // First-ever request may be invalid: still return a nonempty error response.
   Request huge; assert(invoke(2,huge,1025)==ESP_FAIL && huge.reads==0);
@@ -171,17 +181,54 @@ int main() {
   Request chunked; chunked.headers["Transfer-Encoding"]="chunked";
   assert(invoke(2,chunked,100)==ESP_FAIL && chunked.reads==0);
   Request valid; assert(invoke(2,valid,valid.body.size())==ESP_OK && valid.status=="200 OK");
-  assert(valid.reads>1 && applied==1 && storage.writes==1 && valid.response=="{\"message\":\"SOS\",\"wpm\":25}");
-  Request again; assert(invoke(2,again,again.body.size())==ESP_OK && applied==2 && storage.writes==1);
+  assert(valid.reads>1 && applied==0 && storage.writes==1 && valid.response=="{\"message\":\"SOS\",\"wpm\":25}");
+  assert(server.saveFinished() && server.saveFinishedAt() == clockNow);
+  Request closing; assert(invoke(2,closing,closing.body.size())==ESP_FAIL && closing.status=="503 Service Unavailable");
+  assert(server.stop()); assert(!WiFi.running && !dnsState.running && routes.empty());
+  assert(server.stop()); assert(server.begin());
+  Request activity; clockNow=200; assert(invoke(4,activity,0)==ESP_OK);
+  assert(activity.status=="204 No Content" && server.lastActivity()==200);
+  Request activityBody; assert(invoke(4,activityBody,3)==ESP_FAIL && activityBody.reads==0);
+  Request again; assert(invoke(2,again,again.body.size())==ESP_OK && applied==0 && storage.writes==1);
+  assert(server.stop() && server.begin());
   Request truncated; truncated.body="message=E";
   assert(invoke(2,truncated,100)==ESP_FAIL && truncated.status=="408 Request Timeout");
-  assert(applied==2 && storage.writes==1);
+  assert(applied==0 && storage.writes==1);
   Request bad; bad.body="message=%00&wpm=25";
   assert(invoke(2,bad,bad.body.size())==ESP_OK && bad.status=="400 Bad Request");
   storage.fail=true;
   Request failure; failure.body="message=NEW&wpm=40";
-  assert(invoke(2,failure,failure.body.size())==ESP_OK && failure.status=="500 Internal Server Error" && applied==2);
-  Request get; assert(invoke(1,get,0)==ESP_OK && get.response.find("SOS")!=std::string::npos);
+  assert(invoke(2,failure,failure.body.size())==ESP_OK && failure.status=="500 Internal Server Error" && applied==0);
+  storage.fail=false;
+  failSend=true;
+  Request lost; lost.body="message=NEW&wpm=40";
+  assert(invoke(2,lost,lost.body.size())==ESP_FAIL && server.saveFinished());
+  failSend=false;
+  const auto sentAt=clockNow;
+  assert(server.stop() && clockNow-sentAt >= 1000);
+  assert(server.begin());
+  failHttpStop=true; assert(!server.stop()); failHttpStop=false;
+  WiFi.failOff=true; assert(!server.stop()); WiFi.failOff=false; assert(server.stop());
+  assert(server.begin());
+  // Finish a handler that is already sending while shutdown joins HTTP.
+  std::mutex gate; std::condition_variable cv;
+  bool sending=false, release=false;
+  onSend=[&] {
+    std::unique_lock<std::mutex> lock(gate);
+    sending=true; cv.notify_all(); cv.wait(lock,[&]{return release;});
+  };
+  Request concurrent; concurrent.body="message=FINAL&wpm=25";
+  std::thread handler([&] { assert(invoke(2,concurrent,concurrent.body.size())==ESP_OK); });
+  { std::unique_lock<std::mutex> lock(gate); cv.wait(lock,[&]{return sending;}); }
+  onStop=[&] {
+    { std::lock_guard<std::mutex> lock(gate); release=true; }
+    cv.notify_all(); handler.join();
+  };
+  const auto cancelAt=clockNow;
+  assert(server.stop() && clockNow-cancelAt >= 1000);
+  onSend=nullptr;
+  assert(server.begin());
+  Request get; assert(invoke(1,get,0)==ESP_OK && get.response.find("FINAL")!=std::string::npos);
   Request page; assert(invoke(0,page,0)==ESP_OK && page.type=="text/html; charset=utf-8");
   std::cout<<"PASS production HTTP adapter: captive portal, DNS setup/failure, startup cleanup/retry, route priority, bounded bodies, save failure and restart\n";
 }

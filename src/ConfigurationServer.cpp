@@ -2,10 +2,12 @@
 #include "CaptiveDns.h"
 #include "WebPage.h"
 #include <WiFi.h>
+#include <Arduino.h>
 #include <esp_mac.h>
 
 bool ConfigurationServer::begin() {
   if (server) return true;
+  closing.store(false); saved.store(false); activity.store(millis());
   const IPAddress address(192, 168, 4, 1);
   const IPAddress mask(255, 255, 255, 0);
   const IPAddress leaseStart(192, 168, 4, 2);
@@ -25,12 +27,13 @@ bool ConfigurationServer::begin() {
   options.send_wait_timeout = 5;
   options.uri_match_fn = httpd_uri_match_wildcard;
   if (httpd_start(&server, &options) != ESP_OK) return failStartup();
-  httpd_uri_t routes[4]{};
+  httpd_uri_t routes[5]{};
   routes[0].uri = "/"; routes[0].method = HTTP_GET; routes[0].handler = page;
   routes[1].uri = "/api/config"; routes[1].method = HTTP_GET; routes[1].handler = getConfig;
   routes[2].uri = "/api/config"; routes[2].method = HTTP_POST; routes[2].handler = postConfig;
   // Explicit page/API routes take precedence over connectivity probes.
   routes[3].uri = "/*"; routes[3].method = HTTP_GET; routes[3].handler = redirectToPortal;
+  routes[4].uri = "/api/activity"; routes[4].method = HTTP_POST; routes[4].handler = touch;
   for (auto& route : routes) {
     route.user_ctx = this;
     if (httpd_register_uri_handler(server, &route) != ESP_OK) {
@@ -52,11 +55,34 @@ bool ConfigurationServer::begin() {
 }
 
 bool ConfigurationServer::failStartup() {
-  dns.close();
-  if (server) httpd_stop(server);
-  server = nullptr;
-  WiFi.softAPdisconnect(true);
+  stop();
   return false;
+}
+
+bool ConfigurationServer::stop() {
+  closing.store(true);
+  if (server) {
+    if (httpd_stop(server) != ESP_OK) return false;
+    server = nullptr;
+  }
+  // An in-flight save may finish while httpd_stop joins its handler.
+  // Keep the radio powered through the same response grace in that case.
+  while (saved.load() && static_cast<uint32_t>(millis() - savedAt.load()) < 1000) delay(10);
+  dns.close();
+  const bool disconnected = WiFi.softAPdisconnect(true);
+  const bool off = WiFi.mode(WIFI_OFF);
+  return disconnected && off;
+}
+
+esp_err_t ConfigurationServer::touch(httpd_req_t* request) {
+  auto& self = *static_cast<ConfigurationServer*>(request->user_ctx);
+  if (self.closing.load()) return reject(request, apiError(503, "closing", "A configuração está sendo encerrada."));
+  if (request->content_len || httpd_req_get_hdr_value_len(request, "Transfer-Encoding"))
+    return reject(request, apiError(400, "invalid_form", "Envie a atividade sem conteúdo."));
+  self.activity.store(millis());
+  httpd_resp_set_status(request, "204 No Content");
+  httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+  return httpd_resp_send(request, "", 0);
 }
 
 esp_err_t ConfigurationServer::redirectToPortal(httpd_req_t* request) {
@@ -101,12 +127,15 @@ esp_err_t ConfigurationServer::page(httpd_req_t* request) {
 }
 
 esp_err_t ConfigurationServer::getConfig(httpd_req_t* request) {
-  const auto& self = *static_cast<ConfigurationServer*>(request->user_ctx);
+  auto& self = *static_cast<ConfigurationServer*>(request->user_ctx);
+  self.activity.store(millis());
   return respond(request, configResponse(self.configuration));
 }
 
 esp_err_t ConfigurationServer::postConfig(httpd_req_t* request) {
   auto& self = *static_cast<ConfigurationServer*>(request->user_ctx);
+  if (self.closing.load()) return reject(request, apiError(503, "closing", "A configuração está sendo encerrada."));
+  self.activity.store(millis());
   if (request->content_len > MAX_REQUEST_BODY) {
     return reject(request, apiError(413, "body_too_large", "A solicitação excede o limite de 1 KB."));
   }
@@ -135,8 +164,12 @@ esp_err_t ConfigurationServer::postConfig(httpd_req_t* request) {
     received += static_cast<size_t>(count);
   }
   auto response = saveConfig(self.configuration, body);
-  if (response.restart && !self.morse.apply(self.configuration.current())) {
-    response = apiError(503, "playback_unavailable", "Configuração salva. Reinicie o dispositivo para transmitir.");
+  if (response.restart) {
+    self.closing.store(true);
+    const auto result = respond(request, response);
+    self.savedAt.store(millis());
+    self.saved.store(true);
+    return result;
   }
   return respond(request, response);
 }
