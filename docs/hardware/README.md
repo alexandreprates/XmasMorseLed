@@ -7,17 +7,26 @@ This is a **reference perfboard design, not a bench-validated circuit**. The sel
 
 ## Power and switching
 
-Use one regulated **5 V, at least 1 A USB supply**, connected to the SuperMini USB-C socket. Verify that the header pad marked **5V** supplies USB VBUS before connecting the LED circuit. Do not connect a second supply to this pad while USB is attached. Leave battery pads unused. Do not connect 5 V to GPIO0 or 3V3.
+Use one regulated **5 V, at least 1 A USB supply**, connected to the SuperMini USB-C socket. Verify that the header pad marked **5V** supplies USB VBUS before connecting the LED circuit. Do not connect a second supply to this pad while USB is attached. Leave battery pads unused. Do not connect 5 V to GPIO0, GPIO1 or 3V3.
 
 The board's regulator powers the ESP32. The LED branches use the USB 5 V rail and share GND with the board; they do not draw power from its 3V3 regulator. No external regulator is required. Keep wires short, and keep metal, wiring and the perfboard ground wiring away from the SuperMini antenna end.
 
 GPIO0 drives Q1 through R1. R2 keeps the base low and Q1 off while the controller is resetting. Q1 switches the tree's negative terminal to ground. The star has its own resistor and stays on whenever power is present. A GPIO HIGH turns the tree on.
+
+## Configuration button and operating modes
+
+SW1 is a normally open momentary push button between the verified GPIO1 header and GND. Firmware uses `INPUT_PULLUP`, so no external pull-up resistor is required. Do not substitute BOOT or RESET. Confirm the switch contact pairs with a continuity meter; four-leg tactile switches commonly have internally paired legs.
+
+Normal startup transmits the saved Morse greeting with Wi-Fi off. Release SW1 after startup, then hold it for two seconds to pause the tree before the radio starts. The input has 50 ms debounce and requires release between activations. Hold again to cancel configuration. Saving or five minutes without interaction closes the network before playback restarts. The star is always powered and is not switched by this button.
+
+This sequencing reduces simultaneous load; it does not guarantee freedom from brownouts. The ESP32 radio alone can expose an inadequate 3.3 V regulator, poor decoupling or a bad USB cable. The existing 100 nF/47 µF capacitors are on the 5 V load rail and do not establish adequate decoupling on the board's 3.3 V rail. Confirm the actual regulator and its transient behavior before adding or changing capacitors.
 
 ## Bill of materials
 
 | Ref | Part | Requirement |
 | --- | --- | --- |
 | U1 | ESP32-C6 SuperMini | Selected USB-C board; verify ESP32-C6 and 4 MB flash on first connection |
+| SW1 | Normally open momentary push button | GPIO1 to GND; internal pull-up, verify contact pairs |
 | Q1 | BC337 NPN transistor | TO-92 through-hole; verify C/B/E pinout for the manufacturer |
 | R1 | 470 ohm | 1/4 W; series base resistor |
 | R2 | 100 kohm | 1/4 W; base-to-emitter pull-down |
@@ -41,8 +50,9 @@ With a 3.0 V tree drop at 5.0 V, R3 gives approximately `(5 - 3 - 0.2) / 56 = 32
 | Net | Connected terminals |
 | --- | --- |
 | USB_5V | U1 verified 5V pad, R3 input, R4 input, C1 pin 1, C2 positive |
-| GND | U1 GND, Q1 emitter, R2 ground end, J2 star negative, C1 pin 2, C2 negative |
+| GND | U1 GND, Q1 emitter, R2 ground end, J2 star negative, C1 pin 2, C2 negative, SW1 ground contact |
 | MORSE | U1 GPIO0, R1 input |
+| CONFIG_BUTTON | U1 verified GPIO1, SW1 signal contact |
 | BASE | R1 output, Q1 base, R2 base end |
 | TREE_POS | R3 output, J1 tree positive |
 | TREE_NEG | J1 tree negative, Q1 collector |
@@ -59,10 +69,10 @@ Source: [Espressif ESP32-C6 datasheet, Table 5-4](https://www.espressif.com/site
 ## Required bench acceptance (pending)
 
 1. With power disconnected, verify polarity, resistor values and no short between 5V and GND. Verify Q1 collector/base/emitter against its datasheet.
-2. With the LED branches disconnected, power U1 by USB. Confirm the header 5V/GND mapping, 3.3 V regulation and the selected GPIO0 pad. Confirm chip identity and 4 MB flash using the upload tool. Do not infer these facts from the seller's unrelated schematic.
+2. With the LED branches disconnected, power U1 by USB. Confirm the header 5V/GND mapping, 3.3 V regulation and the selected GPIO0/GPIO1 pads. Confirm chip identity and 4 MB flash using the upload tool. Do not infer these facts from the seller's unrelated schematic.
 3. Connect the load branches and measure their on-state currents. Tree current must stay at or below its verified rating (50 mA provisional ceiling); star current must stay below its actual rating. If either rating is unknown or exceeded, disconnect that branch and re-dimension its resistor before approval. The supplied values assume the loads described above.
-4. Check supply stability with Wi-Fi active and both branches lit, resistor/transistor temperature and acceptable brightness. Do not approve a circuit that browns out or overheats.
-5. Confirm tree off during reset/boot and the star continuously on. Capture GPIO0 pulses at 5, 25 and 40 WPM while loading and saving the page. Flash writes can briefly stall execution; saving deliberately restarts the message.
+4. Check supply stability, resistor/transistor temperature and brightness in both supported modes: tree playback with radio off, and configuration with tree off/star on. Scope 5 V and 3.3 V during Wi-Fi startup and Flash save; record minima and reset causes. Wi-Fi alone must be stable. Do not approve a circuit that browns out or overheats.
+5. Confirm tree off during reset/boot and the star continuously on. Capture GPIO0 pulses at 5, 25 and 40 WPM; verify no pulses while Wi-Fi is active, including during saves. Exercise button entry/cancel, startup while held, inactivity exit, repeated sessions and save followed by restart at the new speed.
 6. Check startup from a wall supply without a USB host and BOOT/RESET recovery. Record measurements and equipment before marking physical validation complete.
 
 No battery, mains wiring, PCB fabrication files or simultaneous external/USB power are included.

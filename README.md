@@ -17,7 +17,7 @@ The tree starts with **FELIZ NATAL!** — Portuguese for **Merry Christmas!** Yo
 - **Make it personal.** Change the message from a page on your phone.
 - **Set the pace.** Choose how quickly the lights tell their story.
 - **Come back to your greeting.** Your message and speed are remembered after the power is unplugged.
-- **Keep it local.** The tree creates its own Wi-Fi network. No internet, account or app installation is needed.
+- **Keep it local.** Hold its button to open a temporary Wi-Fi network. No internet, account or app installation is needed.
 
 In Morse code, a short blink is a dot and a longer blink is a dash. The pauses separate the letters and words. Once the greeting is finished, the tree starts again — even after you put your phone away.
 
@@ -25,14 +25,17 @@ In Morse code, a short blink is a dot and a longer blink is a dash. The pauses s
 
 Once your tree is assembled and programmed:
 
-1. **Plug it in** using its USB power supply.
-2. **Join its Wi-Fi**, named `XmasMorseLed-XXXXXX`. There is no password. If your phone says the network has no internet, choose to stay connected.
-3. **Open the little control page.** It may appear automatically or through a “sign in to network” notification. You can always open **http://192.168.4.1** while connected.
-4. **Write a greeting, choose the speed, and tap “Salvar”** (Save). After a short pause, the lights begin your new message.
+1. **Plug it in** using its USB power supply. The saved message starts with Wi-Fi off.
+2. **Hold the configuration button for two seconds.** The tree pauses; the star stays on.
+3. **Join its Wi-Fi**, named `XmasMorseLed-XXXXXX`. There is no password. If your phone says the network has no internet, choose to stay connected.
+4. **Open the little control page.** It may appear automatically or through a “sign in to network” notification. You can always open **http://192.168.4.1** while connected.
+5. **Write a greeting, choose the speed, and tap “Salvar e voltar às luzes”** (Save and return to the lights). After confirmation, the Wi-Fi switches off and the tree begins the saved message.
 
 Try `FELIZ NATAL!`, `HO HO HO!` or `BOAS FESTAS!`. Messages can be up to **120 characters**; use letters without accents, numbers, spaces and the punctuation shown on the page. The controls are in Portuguese.
 
-Anyone connected to the tree's open Wi-Fi can change the greeting. Automatic page opening depends on your phone, so keep the direct address handy.
+To leave without saving your draft, hold the button again for two seconds. Five minutes without interaction also returns to the saved message. Release the button after powering up before using it.
+
+Anyone connected to the tree's open Wi-Fi can change the greeting while configuration mode is open. Automatic page opening depends on your phone, so keep the direct address handy.
 
 ## 🛠️ A small project for your Christmas corner
 

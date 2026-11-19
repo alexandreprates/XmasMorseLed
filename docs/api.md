@@ -1,6 +1,6 @@
 # Local configuration API
 
-Base URL on the device: `http://192.168.4.1`. The AP is intentionally open, without additional HTTP authentication. Responses and the page use `Cache-Control: no-store`.
+Base URL on the device: `http://192.168.4.1`, available only during button-activated configuration mode. The AP is intentionally open, without additional HTTP authentication. Responses and the page use `Cache-Control: no-store`.
 
 ## Routes
 
@@ -8,7 +8,8 @@ Base URL on the device: `http://192.168.4.1`. The AP is intentionally open, with
 | --- | --- |
 | `GET /` | Self-contained HTML page in Brazilian Portuguese |
 | `GET /api/config` | Current saved configuration as JSON |
-| `POST /api/config` | Validate, save and restart playback |
+| `POST /api/config` | Validate, persist and exit configuration mode |
+| `POST /api/activity` | Empty body; renew interaction deadline and return `204 No Content` |
 | Other `GET` paths | `302 Found` to `http://192.168.4.1/` for captive-portal discovery |
 
 Explicit page/API routes are registered before the GET fallback, so API responses remain JSON and the root page does not redirect to itself. Redirect responses have a fixed absolute `Location`, `Cache-Control: no-store` and `Connection: close`; no client-supplied host/path is reflected. They close without reading unexpected request bodies or touching settings/playback. Unknown POST paths and unsupported methods are not redirected.
@@ -30,13 +31,21 @@ POST requires `Content-Type: application/x-www-form-urlencoded` (an optional cha
 
 `message` accepts at most 120 input ASCII bytes. Validation rejects missing/empty/all-space messages, control bytes, NUL, non-ASCII and punctuation outside the documented table. Successful responses return uppercase text with trimmed/collapsed ASCII spaces. Length is checked before normalization. `wpm` contains decimal digits representing an integer from 5 to 40; fractions and signed/exponent strings are rejected.
 
-On success, POST returns the same configuration shape as GET. It commits before updating memory or queuing playback; a queue of length one keeps the latest successful update. Repeating a save with identical values still restarts playback but skips storage writes. The response confirms that playback was queued, not that a physical pulse has already been measured.
+On success, POST returns the same configuration shape as GET. It commits before updating memory, marks the session as closing and rejects further saves with 503. The controller waits one second after the HTTP response attempt finishes, stops HTTP/DNS and Wi-Fi outside the handler, then resumes Morse. Saving identical values also exits but skips Flash writes. The response confirms persistence; it does not confirm physical playback or guaranteed delivery to the browser. If persistence succeeds but response delivery fails, the device still exits. Reopen configuration to inspect the saved values.
+
+## Configuration sessions
+
+At boot, the device restores settings and transmits Morse with Wi-Fi off. A normally open GPIO1-to-GND button uses the internal pull-up, 50 ms debounce and a two-second hold. Release is required after startup and between activations. On entry, the controller requests a Morse pause and waits for the worker to confirm GPIO0 is low before starting Wi-Fi. A one-second pause timeout cancels entry without starting the radio. The star remains directly powered.
+
+Hold the button again to cancel, or leave the editor inactive for five minutes. Both paths resume the last successfully persisted settings without saving the draft. An already-started save finishes before shutdown. A GET of `/api/config`, a save attempt or a valid POST to `/api/activity` renews the deadline. DNS traffic, captive-portal probes and client association do not. The page reports actual editing interactions to `/api/activity` at most once every 15 seconds; it sends no periodic heartbeat. The activity endpoint accepts no body or Transfer-Encoding, returns no-store 204 on success and rejects activity while closing.
+
+The controller stops the server before reading settings for playback, so in-flight handlers complete before ownership returns to the main task. Network initialization failure cleans up and resumes playback only after radio shutdown succeeds. Shutdown failure keeps the tree dark and logs an error; a new button hold retries shutdown. Sessions can be opened repeatedly without duplicating servers or routes.
 
 ## Morse timing
 
 The default message is `FELIZ NATAL!` at 25 words per minute. The allowed range is 5–40 WPM; the Portuguese page labels this PPM. One timing unit is integer `1200 / WPM` milliseconds. Dots last one unit, dashes three; gaps are one unit between symbols, three between letters and seven between words. A completed message repeats after a 14-unit gap.
 
-A successful save interrupts the current message and waits seven units at the new speed before restarting. Saving unchanged values also restarts playback without writing Flash again. The dedicated Morse task continues transmitting without a connected browser; actual pulse timing under Wi-Fi load must be checked on the device.
+Entering configuration interrupts the current message. After network shutdown, playback restarts with seven units at the saved speed. Saving unchanged values also restarts playback without writing Flash again. The dedicated Morse task continues transmitting without a connected browser; actual pulse timing and the absence of tree pulses while Wi-Fi is active must be checked on the device.
 
 ## Errors
 
@@ -52,7 +61,7 @@ Application errors use JSON, for example:
 | 408 | Incomplete or timed-out request body; no configuration change |
 | 413 | Body exceeds 1024 bytes |
 | 500 | Persistent storage failed; previous settings retained |
-| 503 | Playback task unavailable; request rejected before storage, or an unexpected queue error after saving (response explains restart requirement) |
+| 503 | Playback task unavailable or configuration session closing; request rejected before storage |
 
 `field` is `message`, `wpm` or an empty string for a general failure. Error text is Portuguese for display by the device's page. Lower-level malformed requests, unknown non-GET paths and unsupported methods may use ESP-IDF's built-in HTTP error responses.
 
@@ -64,7 +73,7 @@ The parser accepts packets up to 512 bytes with one uncompressed IN question and
 
 Connectivity probes such as Android's `/generate_204`, Apple's `/hotspot-detect.html` and Windows' `/connecttest.txt` receive the HTTP redirect. The operating system decides whether to open a portal window or show a sign-in notification; behavior can differ across OS versions, reconnects, VPN/private DNS settings and disabled automatic detection. The device does not claim internet access or require a login. Direct `http://192.168.4.1` access remains the fallback. HTTPS is not intercepted, and DHCP captive-portal option 114 is not used.
 
-If DNS startup fails, the firmware logs the failure and keeps the HTTP server/AP available for manual access; restart to retry DNS initialization. Wi-Fi configuration, HTTP startup or route-registration failures tear down the partial server/AP and leave Morse playback independent. Repeated successful `begin()` calls do not create duplicate servers or routes.
+If DNS startup fails, the firmware logs the failure and keeps the HTTP server/AP available for manual access; close and reopen configuration to retry DNS initialization. Wi-Fi configuration, HTTP startup or route-registration failures tear down the partial server/AP and resume Morse only after the radio is confirmed off. Repeated successful `begin()` calls do not create duplicate servers or routes.
 
 The DNS/HTTP approach follows the [Espressif captive-portal example](https://github.com/espressif/esp-idf/tree/v5.5.5/examples/protocols/http_server/captive_portal), with the [bundled AsyncUDP transport](https://github.com/espressif/arduino-esp32/tree/3.3.12/libraries/AsyncUDP). A dedicated bounded parser avoids the unbounded name-terminator search observed in the bundled DNSServer 3.3.12 implementation.
 
@@ -88,4 +97,4 @@ Loading checks size, magic, version, CRC and canonical content. Unknown formats 
 
 The Arduino-ESP32 package includes the native `esp_http_server` used here. Its handler sees `content_len` before body reads and can close a rejected session by returning an error. The Arduino `WebServer` helper was evaluated but not retained because its multipart parsing occurs before application callbacks and does not enforce the required total body bound.
 
-The HTTP task is the sole owner of `Configuration` after setup. It never mutates the Morse engine; it sends copies to `MorseRuntime`. Wi-Fi/task initialization failures are logged over USB Serial, and playback does not depend on a serial terminal or a connected browser.
+The HTTP task owns `Configuration` during a session. After server shutdown joins its handlers, the main controller reads the saved settings and sends a copy to `MorseRuntime`. The Morse worker owns the engine and GPIO output; synchronized commands request pause and resume. Wi-Fi/task initialization failures are logged over USB Serial, and playback does not depend on a serial terminal or a connected browser.

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780">
-<title>XmasMorseLed 2.0 circuit schematic</title><desc>USB powered ESP32-C6 SuperMini controlling an BC337 low-side tree LED switch; independent always-on star LED.</desc>
+<title>XmasMorseLed 2.0 circuit schematic</title><desc>USB powered ESP32-C6 SuperMini controlling an BC337 low-side tree LED switch; independent always-on star LED and normally open GPIO1 configuration button.</desc>
 <rect width="1200" height="780" fill="#fff"/>
 <style>text{font:17px sans-serif;fill:#172c36}.title{font-size:28px;font-weight:bold}.small{font-size:14px}.wire{fill:none;stroke:#334b56;stroke-width:3}.power{stroke:#b62e32}.ground{stroke:#246895}.part{fill:#f6f8fa;stroke:#334b56;stroke-width:2}.dot{fill:#334b56}</style>
 <text x="40" y="45" class="title">XmasMorseLed 2.0 • Reference schematic</text><text x="40" y="74">USB 5 V / 1 A • GPIO0 active HIGH • Physical validation pending</text>
@@ -18,5 +18,9 @@
 <path d="M440 130V240M420 240H460M420 252H460M440 252V310H505V650M540 130V240M520 240H560M520 252H560M540 252V310H505" class="wire"/>
 <text x="370" y="210" class="small">C1 100 nF</text><text x="520" y="210" class="small">C2 47 µF</text><text x="556" y="236">+</text><text x="558" y="275" class="small">≥10 V</text>
 <circle cx="865" cy="130" r="5" class="dot"/><circle cx="1080" cy="130" r="5" class="dot"/><circle cx="590" cy="650" r="5" class="dot"/><circle cx="865" cy="650" r="5" class="dot"/>
+<text x="76" y="378" class="small">GPIO1</text>
+<path d="M60 372H25V560H150M210 560H340V650" class="wire"/>
+<circle cx="150" cy="560" r="4" class="dot"/><circle cx="210" cy="560" r="4" class="dot"/><path d="M150 560L200 538" class="wire"/>
+<text x="65" y="600">SW1 • Normally open</text><text x="65" y="625" class="small">GPIO1 → GND; internal pull-up</text>
 <text x="40" y="720">Confirm the BC337 manufacturer pinout before soldering. Never connect the LED load directly to GPIO0.</text><text x="40" y="750" class="small">See hardware/README.md for BOM, netlist, power checks and LED-rating assumptions. Drawing is not to physical scale.</text>
 </svg>
