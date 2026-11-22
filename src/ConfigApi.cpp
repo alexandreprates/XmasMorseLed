@@ -56,10 +56,10 @@ ApiResponse saveConfig(Configuration& configuration, std::string_view body) {
     if (c < '0' || c > '9') { numeric = false; break; }
     if (numeric) wpm = wpm * 10 + (c - '0');
   }
-  if (!numeric) return apiError(400, "invalid_speed", "Use um número inteiro entre 5 e 40.", "wpm");
+  if (!numeric) return apiError(400, "invalid_speed", "Use um número inteiro entre 2 e 10.", "wpm");
   Settings candidate;
   switch (normalizeSettings(message, wpm, candidate)) {
-    case SettingsError::Speed: return apiError(400, "invalid_speed", "Use um número inteiro entre 5 e 40.", "wpm");
+    case SettingsError::Speed: return apiError(400, "invalid_speed", "Use um número inteiro entre 2 e 10.", "wpm");
     case SettingsError::MessageLength: return apiError(400, "message_length", "Use até 120 caracteres.", "message");
     case SettingsError::EmptyMessage: return apiError(400, "empty_message", "Digite uma mensagem.", "message");
     case SettingsError::UnsupportedCharacter: return apiError(400, "unsupported_character", "Use letras sem acento, números e a pontuação indicada.", "message");

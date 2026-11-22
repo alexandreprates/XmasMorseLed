@@ -16,7 +16,9 @@ bool ConfigurationServer::begin() {
   char ssid[32];
   snprintf(ssid, sizeof(ssid), "XmasMorseLed-%02X%02X%02X", mac[3], mac[4], mac[5]);
   // DHCP must advertise this AP as the DNS server for portal detection.
-  if (!WiFi.mode(WIFI_AP) || !WiFi.softAPConfig(address, address, mask, leaseStart, address)
+  if (!WiFi.mode(WIFI_AP)) return failStartup();
+  morse.setWifiActive(true);
+  if (!WiFi.softAPConfig(address, address, mask, leaseStart, address)
       || !WiFi.softAP(ssid)) return failStartup();
   httpd_config_t options = HTTPD_DEFAULT_CONFIG();
   options.task_priority = 1;
@@ -71,6 +73,7 @@ bool ConfigurationServer::stop() {
   dns.close();
   const bool disconnected = WiFi.softAPdisconnect(true);
   const bool off = WiFi.mode(WIFI_OFF);
+  if (off) morse.setWifiActive(false);
   return disconnected && off;
 }
 

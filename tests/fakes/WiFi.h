@@ -14,9 +14,14 @@ constexpr int WIFI_OFF = 0;
 struct FakeWiFi {
   std::string ssid;
   bool failOff=false, failMode=false, failConfig=false, failAP=false, running=false;
+  bool radioEnabled=false;
   int disconnects=0;
   IPAddress address, gateway, mask, leaseStart, dns;
-  bool mode(int mode) { return (mode == WIFI_OFF && !failOff) || (mode == WIFI_AP && !failMode); }
+  bool mode(int mode) {
+    if (mode == WIFI_OFF && !failOff) { radioEnabled=false; return true; }
+    if (mode == WIFI_AP && !failMode) { radioEnabled=true; return true; }
+    return false;
+  }
   bool softAPConfig(IPAddress ip, IPAddress gw, IPAddress subnet, IPAddress lease, IPAddress dnsServer) {
     address=ip; gateway=gw; mask=subnet; leaseStart=lease; dns=dnsServer;
     return !failConfig;

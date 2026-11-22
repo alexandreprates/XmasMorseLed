@@ -58,7 +58,7 @@ void testWriteFailuresAndRestore() {
   assert(nvs.writes == writes && nvs.begins == opens);
 
   Settings next;
-  assert(normalizeSettings("NEW", 40, next) == SettingsError::None);
+  assert(normalizeSettings("NEW", 10, next) == SettingsError::None);
   nvs.failOpen = true;
   assert(configuration.save(next) == SaveResult::StorageError);
   assert(nvs.writes == writes && sameSettings(configuration.current(), initial));

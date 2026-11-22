@@ -16,6 +16,7 @@ FakeWiFi WiFi;
 FakeSerial Serial;
 FakeDns dnsState;
 std::vector<httpd_uri_t> routes;
+std::vector<bool> wifiIndicators;
 httpd_config_t httpOptions{};
 bool failHttpStart = false, failHttpStop = false, failSend = false;
 std::function<void()> onStop, onSend;
@@ -26,8 +27,12 @@ unsigned long millis() { return clockNow; }
 void delay(unsigned long duration) { clockNow += duration; }
 bool MorseRuntime::begin(const Settings&) { ready = true; return true; }
 bool MorseRuntime::apply(const Settings&) { ++applied; return ready; }
+void MorseRuntime::setWifiActive(bool active) {
+  assert(active == WiFi.radioEnabled);
+  wifiIndicators.push_back(active);
+}
 struct Request {
-  std::string body = "message=SOS&wpm=25";
+  std::string body = "message=SOS&wpm=5";
   std::map<std::string,std::string> headers{{"Content-Type", "application/x-www-form-urlencoded"}};
   std::string status = "200 OK", response, type;
   size_t offset = 0, reads = 0;
@@ -90,6 +95,7 @@ size_t findRoute(httpd_method_t method, const char* uri) {
 void testStartupFailures() {
   // Each iteration models a fresh boot followed by an initialization retry.
   for (int failure = 0; failure < 8; ++failure) {
+    wifiIndicators.clear();
     WiFi = {}; dnsState = {}; routes.clear(); httpStarts = 0; httpStops = 0;
     WiFi.failMode = failure == 0;
     WiFi.failConfig = failure == 1;
@@ -99,12 +105,14 @@ void testStartupFailures() {
     Storage storage; Configuration configuration(storage); MorseRuntime runtime;
     ConfigurationServer server(configuration, runtime);
     assert(!server.begin());
+    assert(!wifiIndicators.empty() && !wifiIndicators.back() && !WiFi.radioEnabled);
     assert(!WiFi.running && WiFi.disconnects == 1 && routes.empty());
     assert(!dnsState.running && dnsState.starts == 0);
     assert(httpStops == (failure >= 4 ? 1 : 0));
     WiFi.failMode = WiFi.failConfig = WiFi.failAP = failHttpStart = false;
     failRegistration = -1;
     assert(server.begin() && WiFi.running && dnsState.running && routes.size() == 5);
+    assert(wifiIndicators.back() && WiFi.radioEnabled);
   }
   // DNS bind failure must leave the direct HTTP URL usable.
   WiFi = {}; dnsState = {}; routes.clear(); httpStarts = 0; httpStops = 0;
@@ -112,6 +120,7 @@ void testStartupFailures() {
   Storage storage; Configuration configuration(storage); MorseRuntime runtime;
   ConfigurationServer server(configuration, runtime);
   assert(server.begin() && WiFi.running && !dnsState.running && httpStops == 0);
+  assert(wifiIndicators.back() && WiFi.radioEnabled);
   assert(dnsState.starts == 1 && dnsState.stops == 1);
   Request page; assert(invoke(findRoute(HTTP_GET, "/"), page, 0) == ESP_OK);
   assert(page.type == "text/html; charset=utf-8");
@@ -169,6 +178,7 @@ int main() {
   runtime.begin(configuration.current());
   ConfigurationServer server(configuration,runtime);
   assert(server.begin() && routes.size()==5 && WiFi.ssid=="XmasMorseLed-030405");
+  assert(wifiIndicators.back() && WiFi.radioEnabled);
   testPortal(server, storage);
   // First-ever request may be invalid: still return a nonempty error response.
   Request huge; assert(invoke(2,huge,1025)==ESP_FAIL && huge.reads==0);
@@ -181,10 +191,12 @@ int main() {
   Request chunked; chunked.headers["Transfer-Encoding"]="chunked";
   assert(invoke(2,chunked,100)==ESP_FAIL && chunked.reads==0);
   Request valid; assert(invoke(2,valid,valid.body.size())==ESP_OK && valid.status=="200 OK");
-  assert(valid.reads>1 && applied==0 && storage.writes==1 && valid.response=="{\"message\":\"SOS\",\"wpm\":25}");
+  assert(valid.reads>1 && applied==0 && storage.writes==1 && valid.response=="{\"message\":\"SOS\",\"wpm\":5}");
   assert(server.saveFinished() && server.saveFinishedAt() == clockNow);
+  assert(wifiIndicators.back() && WiFi.radioEnabled);
   Request closing; assert(invoke(2,closing,closing.body.size())==ESP_FAIL && closing.status=="503 Service Unavailable");
   assert(server.stop()); assert(!WiFi.running && !dnsState.running && routes.empty());
+  assert(!wifiIndicators.back() && !WiFi.radioEnabled);
   assert(server.stop()); assert(server.begin());
   Request activity; clockNow=200; assert(invoke(4,activity,0)==ESP_OK);
   assert(activity.status=="204 No Content" && server.lastActivity()==200);
@@ -194,21 +206,25 @@ int main() {
   Request truncated; truncated.body="message=E";
   assert(invoke(2,truncated,100)==ESP_FAIL && truncated.status=="408 Request Timeout");
   assert(applied==0 && storage.writes==1);
-  Request bad; bad.body="message=%00&wpm=25";
+  Request bad; bad.body="message=%00&wpm=5";
   assert(invoke(2,bad,bad.body.size())==ESP_OK && bad.status=="400 Bad Request");
   storage.fail=true;
-  Request failure; failure.body="message=NEW&wpm=40";
+  Request failure; failure.body="message=NEW&wpm=10";
   assert(invoke(2,failure,failure.body.size())==ESP_OK && failure.status=="500 Internal Server Error" && applied==0);
   storage.fail=false;
   failSend=true;
-  Request lost; lost.body="message=NEW&wpm=40";
+  Request lost; lost.body="message=NEW&wpm=10";
   assert(invoke(2,lost,lost.body.size())==ESP_FAIL && server.saveFinished());
   failSend=false;
   const auto sentAt=clockNow;
   assert(server.stop() && clockNow-sentAt >= 1000);
   assert(server.begin());
   failHttpStop=true; assert(!server.stop()); failHttpStop=false;
-  WiFi.failOff=true; assert(!server.stop()); WiFi.failOff=false; assert(server.stop());
+  assert(wifiIndicators.back() && WiFi.radioEnabled);
+  WiFi.failOff=true; assert(!server.stop());
+  assert(wifiIndicators.back() && WiFi.radioEnabled);
+  WiFi.failOff=false; assert(server.stop());
+  assert(!wifiIndicators.back() && !WiFi.radioEnabled);
   assert(server.begin());
   // Finish a handler that is already sending while shutdown joins HTTP.
   std::mutex gate; std::condition_variable cv;
@@ -217,7 +233,7 @@ int main() {
     std::unique_lock<std::mutex> lock(gate);
     sending=true; cv.notify_all(); cv.wait(lock,[&]{return release;});
   };
-  Request concurrent; concurrent.body="message=FINAL&wpm=25";
+  Request concurrent; concurrent.body="message=FINAL&wpm=5";
   std::thread handler([&] { assert(invoke(2,concurrent,concurrent.body.size())==ESP_OK); });
   { std::unique_lock<std::mutex> lock(gate); cv.wait(lock,[&]{return sending;}); }
   onStop=[&] {

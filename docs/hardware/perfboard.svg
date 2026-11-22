@@ -1,24 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820">
-<title>XmasMorseLed 2.0 perfboard placement guide</title><desc>Component placement and labeled net connections on isolated-pad perfboard. Use the wiring table for all connections; this is not a copper artwork. SW1 is the normally open GPIO1-to-GND configuration button.</desc>
-<defs><pattern id="holes" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="3" fill="#c8ae81"/></pattern></defs>
-<rect width="1200" height="820" fill="#fff"/><style>text{font:17px sans-serif;fill:#21353b}.small{font-size:14px}.title{font-size:27px;font-weight:bold}.part{fill:#fff;stroke:#364c52;stroke-width:2}.net{fill:none;stroke-width:4}.red{stroke:#bd3636}.blue{stroke:#26709b}.green{stroke:#38834e}.amber{stroke:#bc740b}</style>
-<text x="35" y="42" class="title">Perfboard assembly • Top/component view</text><text x="35" y="72">Placement guide only. Each pad is isolated; wire the labeled nets from the wiring table.</text>
-<rect x="40" y="130" width="860" height="590" rx="6" fill="#f4e5ca"/><rect x="40" y="130" width="860" height="590" fill="url(#holes)"/>
-<rect x="80" y="450" width="230" height="275" fill="white"/><rect x="100" y="110" width="190" height="400" rx="8" fill="#21353b"/><rect x="146" y="87" width="96" height="55" fill="#bcc5ca" stroke="#364c52"/><text x="155" y="119">USB-C</text><text x="115" y="179" style="fill:white">SuperMini</text><text x="115" y="208" class="small" style="fill:white">Socket headers</text><text x="250" y="257" style="fill:white">5V</text><text x="233" y="302" style="fill:white">GND</text><text x="111" y="344" style="fill:white">GPIO0</text><text x="120" y="470" class="small" style="fill:white">Antenna: overhang</text><text x="120" y="492" class="small" style="fill:white">carrier edge</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+<title>XmasMorseLed 2.0 perfboard placement guide</title>
+<desc>Top view of the isolated-pad perfboard. The ESP32-C6 SuperMini antenna end hangs off the board edge. C1 and C2 are wired across USB 5 V and GND. R4 goes directly to 5 V. The collector wire hops over other nets; a hop is not a joint.</desc>
+<defs>
+  <pattern id="holes" width="22" height="22" patternUnits="userSpaceOnUse">
+    <circle cx="11" cy="11" r="2.4" fill="#c8ae81"/>
+  </pattern>
+</defs>
+<rect width="1200" height="900" fill="#fff"/>
+<style>
+  text{font-family:sans-serif;font-size:16px;fill:#21353b}
+  .title{font-size:26px;font-weight:bold}
+  .small{font-size:13px}
+  .tiny{font-size:12px}
+  .part{fill:#fff;stroke:#364c52;stroke-width:2}
+  .net{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+  .red{stroke:#bd3636}.blue{stroke:#26709b}.green{stroke:#38834e}.amber{stroke:#bc740b}.purple{stroke:#7655a6}
+  .white{fill:#fff}.dim{fill:#d5e4dc}
+</style>
 
-<path d="M290 250H850M290 295H350V665H850" class="net red"/><path d="M290 295H350V665H850" class="net blue"/>
+<text x="32" y="36" class="title">Perfboard assembly · top view</text>
+<text x="32" y="62">Isolated pads. Hang the antenna end past the board edge and keep metal and wiring away from it.</text>
+<text x="32" y="84" class="small">A hop is an insulated crossing, not a connection. Dots mark real joints. Q1 letters name the nets; the TO-92 pin order is C-B-E.</text>
 
-<path d="M100 337H70V550H380" class="net green"/><rect x="380" y="533" width="105" height="34" class="part"/><text x="390" y="555">R1 470 Ω</text><path d="M485 550H565" class="net green"/>
-<rect x="565" y="495" width="135" height="110" class="part"/><text x="577" y="519">Q1 TO-92</text><text x="577" y="543">BC337</text><text x="572" y="574" class="small">B</text><text x="621" y="591" class="small">E</text><text x="678" y="574" class="small">C</text><path d="M630 605V665" class="net blue"/>
-<path d="M525 550V605" class="net green"/><rect x="470" y="605" width="110" height="30" class="part"/><text x="480" y="626">R2 100 kΩ</text><path d="M525 635V665" class="net blue"/>
-<path d="M700 563H810V430" class="net amber"/><rect x="745" y="365" width="130" height="65" class="part"/><text x="756" y="390">J1 TREE</text><text x="756" y="415">+         −</text><path d="M775 365V337" class="net red"/><rect x="716" y="302" width="130" height="35" class="part"/><text x="727" y="325">R3 56 Ω / ½ W</text><path d="M775 302V250" class="net red"/>
-<rect x="465" y="350" width="128" height="35" class="part"/><text x="477" y="374">R4 220 Ω</text><path d="M490 350V250M530 385V417" class="net red"/><rect x="475" y="417" width="120" height="58" class="part"/><text x="487" y="440">J2 STAR</text><text x="487" y="462">+         −</text><path d="M590 455H715V665" class="net blue"/>
-<rect x="385" y="270" width="135" height="58" class="part"/><text x="395" y="294">C1 100 nF</text><text x="395" y="315" class="small">5V ↔ GND</text><rect x="550" y="270" width="125" height="58" class="part"/><text x="560" y="294">C2 47 µF</text><text x="560" y="315" class="small">+5V / −GND</text>
-<text x="111" y="382" style="fill:white">GPIO1</text>
-<path d="M100 375H55V145H350V170H380" class="net" style="stroke:#7655a6"/>
-<rect x="380" y="150" width="180" height="65" class="part"/><text x="391" y="174">SW1 • Hold 2 s</text><text x="391" y="199" class="small">GPIO1 / GND • N.O.</text><path d="M560 183H595" class="net blue"/><text x="601" y="189">GND</text>
-<text x="925" y="178">Wire colors</text><path d="M930 210H970" class="net red"/><text x="982" y="215">5 V / LED +</text><path d="M930 252H970" class="net blue"/><text x="982" y="257">GND</text><path d="M930 294H970" class="net green"/><text x="982" y="299">Base signal</text><path d="M930 336H970" class="net amber"/><text x="982" y="341">Tree return</text>
-<path d="M930 375H970" class="net" style="stroke:#7655a6"/><text x="982" y="380">Button</text>
-<text x="925" y="407" class="small">Route crossing wires</text><text x="925" y="429" class="small">with insulation.</text><text x="925" y="466" class="small">Match transistor pins,</text><text x="925" y="488" class="small">not drawing positions.</text><text x="925" y="525" class="small">Keep antenna clear</text><text x="925" y="547" class="small">of metal and wiring.</text>
-<text x="40" y="760">Board dimensions, header positions and transistor pin order must be checked against the physical parts.</text><text x="40" y="790" class="small">Read README.md in this directory before assembly. This conceptual placement is not a drilling template or a solder-side trace map.</text>
+<rect x="156" y="104" width="1012" height="668" rx="6" fill="#f4e5ca"/>
+<rect x="156" y="104" width="1012" height="668" fill="url(#holes)"/>
+<line x1="156" y1="104" x2="156" y2="168" stroke="#7d6a4e" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="156" y1="372" x2="156" y2="430" stroke="#7d6a4e" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="164" y="156" class="tiny">board edge</text>
+
+<rect x="28" y="168" width="500" height="204" rx="10" fill="#21353b"/>
+<rect x="36" y="184" width="112" height="172" rx="6" fill="none" stroke="#d5e4dc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="48" y="230" class="dim">Antenna</text>
+<text x="48" y="252" class="tiny dim">past the edge</text>
+<text x="48" y="274" class="tiny dim">no wiring</text>
+<rect x="492" y="214" width="84" height="96" rx="6" fill="#bcc5ca" stroke="#364c52" stroke-width="2"/>
+<text x="508" y="268">USB-C</text>
+<text x="188" y="230" class="white">SuperMini</text>
+<text x="188" y="252" class="tiny dim">socket headers</text>
+<text x="228" y="196" class="white">5V</text>
+<text x="348" y="196" class="white">GND</text>
+<text x="438" y="196" class="white">3V3</text>
+<text x="438" y="216" class="tiny dim">do not connect</text>
+<text x="196" y="348" class="white">GPIO0</text>
+<text x="392" y="348" class="white">GPIO1</text>
+
+<!-- USB_5V. Terminals: C1 C2 R4 R3 J2 J1 -->
+<path class="net red" data-net="5V" d="M250 168 V130 H1132 V430 H190 M650 430 V458 M910 430 V458 M560 430 V536 H660 V548 M800 430 V536 H910 V548 M660 586 V650 M910 586 V650"/>
+<!-- GND. Hop over the 5 V rail at x=1108. Terminals: R2 Q1 SW1 J2 C1 C2 -->
+<path class="net blue" data-net="GND" d="M370 168 V152 H1108 V418 A12 12 0 0 1 1108 442 V778 H190 M250 656 V778 M430 748 V778 M345 548 V778 M720 718 V778 M748 512 V530 H770 V778 M990 512 V530 H1040 V778"/>
+<!-- GPIO0, R1 output, R2 and Q1 base -->
+<path class="net green" data-net="BASE" d="M230 376 V418 A12 12 0 0 1 230 442 V485 M330 507 V618 H400 M330 566 H230 V620"/>
+<!-- GPIO1 to SW1 -->
+<path class="net purple" data-net="BTN" d="M430 376 V418 A12 12 0 0 1 430 442 V455"/>
+<!-- Q1 collector to J1 negative. Hops over GND at 345? no, starts at 455. Hops: SW1 is x=345 left of start. Hops over star + (660), C1 GND (770) and tree + (910). -->
+<path class="net amber" data-net="TREE" d="M455 630 V618 H648 A12 12 0 0 1 672 618 H758 A12 12 0 0 1 782 618 H898 A12 12 0 0 1 922 618 H995 V682"/>
+
+<rect x="175" y="485" width="155" height="44" class="part"/><text x="190" y="512">R1 470 Ω</text>
+<rect x="175" y="620" width="140" height="36" class="part"/><text x="186" y="643">R2 100 kΩ</text>
+<rect x="370" y="455" width="175" height="72" class="part"/>
+<text x="386" y="486">SW1 · hold 2 s</text>
+<text x="386" y="508" class="small">GPIO1 to GND · N.O.</text>
+<rect x="400" y="630" width="150" height="118" class="part"/>
+<text x="424" y="658">Q1 BC337</text>
+<text x="412" y="700" class="small">B</text>
+<text x="458" y="734" class="small">E</text>
+<text x="512" y="688" class="small">C</text>
+<rect x="590" y="458" width="155" height="54" class="part"/>
+<text x="604" y="482">C1 100 nF</text>
+<text x="604" y="502" class="small">5 V across GND</text>
+<rect x="830" y="458" width="175" height="54" class="part"/>
+<text x="846" y="482">C2 47 µF</text>
+<text x="846" y="502" class="small">+ to 5 V · − to GND</text>
+<text x="896" y="452" class="small">+</text>
+<text x="996" y="548" class="small">−</text>
+<rect x="590" y="548" width="155" height="38" class="part"/><text x="604" y="572">R4 220 Ω</text>
+<rect x="820" y="548" width="170" height="38" class="part"/><text x="834" y="572">R3 56 Ω · ½ W</text>
+<rect x="590" y="650" width="160" height="68" class="part"/>
+<text x="604" y="676">J2 STAR</text>
+<text x="640" y="702">+</text><text x="700" y="702">−</text>
+<rect x="830" y="650" width="165" height="68" class="part"/>
+<text x="844" y="676">J1 TREE</text>
+<text x="888" y="702">+</text><text x="958" y="702">−</text>
+
+<circle cx="650" cy="430" r="5" fill="#21353b"/>
+<circle cx="910" cy="430" r="5" fill="#21353b"/>
+<circle cx="560" cy="430" r="5" fill="#21353b"/>
+<circle cx="800" cy="430" r="5" fill="#21353b"/>
+<circle cx="330" cy="566" r="5" fill="#21353b"/>
+<circle cx="250" cy="778" r="5" fill="#21353b"/>
+<circle cx="430" cy="778" r="5" fill="#21353b"/>
+<circle cx="345" cy="778" r="5" fill="#21353b"/>
+<circle cx="720" cy="778" r="5" fill="#21353b"/>
+<circle cx="770" cy="778" r="5" fill="#21353b"/>
+<circle cx="1040" cy="778" r="5" fill="#21353b"/>
+<circle cx="1108" cy="778" r="5" fill="#21353b"/>
+
+<text x="196" y="424" class="tiny">USB_5V</text>
+<text x="196" y="770" class="tiny">GND</text>
+<text x="1044" y="124" class="tiny">5V</text>
+<text x="1020" y="146" class="tiny">GND</text>
+
+<text x="640" y="210">Wire colors</text>
+<path d="M640 236 H688" class="net red"/><text x="700" y="241">5 V and LED +</text>
+<path d="M640 268 H688" class="net blue"/><text x="700" y="273">GND</text>
+<path d="M640 300 H688" class="net green"/><text x="700" y="305">GPIO0 and base</text>
+<path d="M640 332 H688" class="net amber"/><text x="700" y="337">Tree return, J1 −</text>
+<path d="M640 364 H688" class="net purple"/><text x="700" y="369">Button, GPIO1</text>
+
+<text x="32" y="812">Check header pitch, the 5 V pad and the BC337 pin order on the physical parts before soldering.</text>
+<text x="32" y="838" class="small">Read README.md in this directory. This placement guide is not a drill template or a solder-side copper map.</text>
+<text x="32" y="862" class="small">C1 and C2 sit across the 5 V rail. R4 does not pass through C1. The star stays on; the transistor switches only the tree.</text>
 </svg>

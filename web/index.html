@@ -26,9 +26,9 @@
 <textarea id="message" name="message" maxlength="120" rows="3" spellcheck="false" autocapitalize="characters" aria-describedby="message-hint message-error" placeholder="Ex.: FELIZ NATAL!"></textarea>
 <p class="hint" id="message-hint">Use letras sem acento, números e espaços.<span class="punctuation">Pontuação: . , ? ! - / ( ) : ; = + @</span></p>
 <p id="message-error" class="field-error" hidden></p>
-<div class="speed"><div class="speed-head"><label for="wpm">Velocidade</label><div class="number"><input id="wpm" name="wpm" type="number" inputmode="numeric" min="5" max="40" step="1" value="25" aria-describedby="speed-hint wpm-error"><span class="unit">PPM</span></div></div>
-<input id="speed-range" type="range" min="5" max="40" step="1" value="25" aria-label="Ajustar velocidade" aria-describedby="speed-hint">
-<div class="scale"><span>5 · Mais lento</span><span>Mais rápido · 40</span></div><p class="hint" id="speed-hint">Palavras por minuto na transmissão Morse.</p><p id="wpm-error" class="field-error" hidden></p></div>
+<div class="speed"><div class="speed-head"><label for="wpm">Velocidade</label><div class="number"><input id="wpm" name="wpm" type="number" inputmode="numeric" min="2" max="10" step="1" value="5" aria-describedby="speed-hint wpm-error"><span class="unit">PPM</span></div></div>
+<input id="speed-range" type="range" min="2" max="10" step="1" value="5" aria-label="Ajustar velocidade" aria-describedby="speed-hint">
+<div class="scale"><span>2 · Mais lento</span><span>Mais rápido · 10</span></div><p class="hint" id="speed-hint">Palavras por minuto na transmissão Morse.</p><p id="wpm-error" class="field-error" hidden></p></div>
 <div class="actions"><button id="save" class="save" type="submit">Salvar e voltar às luzes</button><p class="hint">Ao salvar, o Wi-Fi desliga e as luzes voltam.</p></div>
 </fieldset>
 </form>
@@ -45,6 +45,7 @@
 'use strict';
 const byId = id => document.getElementById(id);
 const fields = byId('fields'), message = byId('message'), wpm = byId('wpm'), range = byId('speed-range');
+const minSpeed = Number(wpm.min), maxSpeed = Number(wpm.max);
 let busy = false, loaded = false, finished = false;
 let lastActivity = -Infinity;
 function activity() {
@@ -80,7 +81,7 @@ async function load() {
   finally { setBusy(false); }
 }
 message.addEventListener('input', () => { counter(); fieldError('message'); });
-wpm.addEventListener('input', () => { fieldError('wpm'); const value = Number(wpm.value); if (wpm.value !== '' && Number.isInteger(value) && value >= 5 && value <= 40) range.value = value; });
+wpm.addEventListener('input', () => { fieldError('wpm'); const value = Number(wpm.value); if (wpm.value !== '' && Number.isInteger(value) && value >= minSpeed && value <= maxSpeed) range.value = value; });
 range.addEventListener('input', () => { wpm.value = range.value; fieldError('wpm'); });
 byId('retry').addEventListener('click', load);
 byId('config-form').addEventListener('submit', async event => {
@@ -91,7 +92,7 @@ byId('config-form').addEventListener('submit', async event => {
   else if (message.value.length > 120) { fieldError('message', 'Use até 120 caracteres.'); invalid = true; }
   else if (!/^[A-Za-z0-9 .,?!\-/():;=+@]+$/.test(message.value)) { fieldError('message', 'Use letras sem acento, números e a pontuação indicada.'); invalid = true; }
   const speed = Number(wpm.value);
-  if (wpm.value === '' || !Number.isInteger(speed) || speed < 5 || speed > 40) { fieldError('wpm', 'Use um número inteiro entre 5 e 40.'); invalid = true; }
+  if (wpm.value === '' || !Number.isInteger(speed) || speed < minSpeed || speed > maxSpeed) { fieldError('wpm', `Use um número inteiro entre ${minSpeed} e ${maxSpeed}.`); invalid = true; }
   if (invalid) { notice('Confira os campos indicados antes de salvar.', 'error'); document.querySelector('[aria-invalid="true"]').focus(); return; }
   setBusy(true); notice('Salvando configurações…', 'loading');
   try {

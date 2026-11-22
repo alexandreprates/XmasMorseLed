@@ -15,9 +15,9 @@ SettingsRecord fixture(std::string_view message, uint8_t wpm, uint32_t crc) {
 }
 
 void testRecordCompatibilityAndSemanticValidation() {
-  const auto golden = fixture("SOS", 25, 0x8E8BE4BD);
+  const auto golden = fixture("SOS", 5, 0x2FF06652);
   Settings expected;
-  assert(normalizeSettings("SOS", 25, expected) == SettingsError::None);
+  assert(normalizeSettings("SOS", 5, expected) == SettingsError::None);
   assert(encodeSettings(expected) == golden);
   Settings decoded;
   assert(decodeSettings(golden, decoded) && sameSettings(expected, decoded));
@@ -29,6 +29,7 @@ void testRecordCompatibilityAndSemanticValidation() {
       fixture("#", 25, 0x023A0B31),
       fixture(std::string_view("\0", 1), 25, 0xFC6CB64A),
       fixture("E", 0, 0x14B2465C),
+      fixture("E", 1, 0xA39A49DF),
       fixture("E", 41, 0x934393BF),
   };
   for (const auto& invalid : invalidRecords) {
@@ -54,13 +55,36 @@ struct MemoryStorage : SettingsStorage {
     saved = record; exists = true; return true;
   }
 };
+void testLegacySpeedRestore() {
+  for (const auto& legacy : {fixture("SOS", 11, 0x92F52405),
+                             fixture("SOS", 25, 0x8E8BE4BD),
+                             fixture("SOS", 40, 0x1932877E)}) {
+    MemoryStorage storage;
+    storage.exists = true;
+    storage.saved = legacy;
+    Configuration configuration(storage);
+    assert(configuration.begin());
+    assert(std::string(configuration.current().message) == "SOS");
+    assert(configuration.current().wpm == 10);
+    assert(storage.writes == 0 && storage.saved == legacy);
+    assert(configuration.save(configuration.current()) == SaveResult::Unchanged);
+    assert(storage.writes == 0 && storage.saved == legacy);
+    Settings slower = configuration.current();
+    slower.wpm = 2;
+    assert(configuration.save(slower) == SaveResult::Saved && storage.writes == 1);
+    Configuration reboot(storage);
+    assert(reboot.begin() && sameSettings(reboot.current(), slower));
+  }
+}
+
 int main() {
+  testLegacySpeedRestore();
   testRecordCompatibilityAndSemanticValidation();
   MemoryStorage storage;
   Configuration configuration(storage);
   assert(!configuration.begin());
   assert(std::strcmp(configuration.current().message, "FELIZ NATAL!") == 0);
-  assert(configuration.current().wpm == 25);
+  assert(configuration.current().wpm == 5);
   assert(configuration.save(Settings{}) == SaveResult::Unchanged && storage.writes == 0);
   Settings settings;
   assert(normalizeSettings("  hello   world!  ", 5, settings) == SettingsError::None);
@@ -69,18 +93,18 @@ int main() {
   Configuration reboot(storage);
   assert(reboot.begin() && sameSettings(settings, reboot.current()));
   const Settings previous = configuration.current();
-  settings.wpm = 40; storage.fail = true;
+  settings.wpm = 10; storage.fail = true;
   assert(configuration.save(settings) == SaveResult::StorageError);
   assert(sameSettings(previous, configuration.current()));
   storage.fail = false;
   Configuration afterFailure(storage);
   assert(afterFailure.begin() && sameSettings(previous, afterFailure.current()));
   assert(configuration.save(settings) == SaveResult::Saved);
-  assert(configuration.current().wpm == 40);
+  assert(configuration.current().wpm == 10);
   settings.wpm = 0;
   const int writes = storage.writes;
   assert(configuration.save(settings) == SaveResult::Invalid && storage.writes == writes);
-  assert(normalizeSettings(std::string(120, 'Z'), 40, settings) == SettingsError::None);
+  assert(normalizeSettings(std::string(120, 'Z'), 10, settings) == SettingsError::None);
   SettingsRecord record = encodeSettings(settings);
   Settings decoded;
   assert(decodeSettings(record, decoded) && sameSettings(settings, decoded));

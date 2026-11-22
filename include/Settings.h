@@ -6,12 +6,12 @@
 #include <string_view>
 
 constexpr size_t MAX_MESSAGE_LENGTH = 120;
-constexpr uint8_t MIN_WPM = 5;
-constexpr uint8_t MAX_WPM = 40;
+constexpr uint8_t MIN_WPM = 2;
+constexpr uint8_t MAX_WPM = 10;
 
 struct Settings {
   char message[MAX_MESSAGE_LENGTH + 1] = "FELIZ NATAL!";
-  uint8_t wpm = 25;
+  uint8_t wpm = 5;
 };
 
 enum class SettingsError { None, MessageLength, EmptyMessage, UnsupportedCharacter, Speed };

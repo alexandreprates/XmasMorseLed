@@ -14,7 +14,7 @@ struct Trace {
     self.edges.push_back({self.now, high});
   }
 };
-Settings make(const char* text, int wpm = 25) {
+Settings make(const char* text, int wpm = 5) {
   Settings result;
   assert(normalizeSettings(text, wpm, result) == SettingsError::None);
   return result;
@@ -43,34 +43,34 @@ int main() {
   tx.begin(Trace::write, &trace);
   assert(!tx.isReady() && !trace.edges.back().high);
   assert(tx.configure(make("ET E"), 0));
-  // E on 336..384, T on 528..672, word gap 336, E on 1008..1056.
-  const std::vector<Edge> expected = {{0,false},{336,true},{384,false},{528,true},{672,false},{1008,true},{1056,false},{1728,true}};
-  for (uint32_t t = 0; t <= 1728; ++t) tick(tx, trace, t);
+  // At 5 WPM: E on 1680..1920, T on 2640..3360, E on 5040..5280.
+  const std::vector<Edge> expected = {{0,false},{1680,true},{1920,false},{2640,true},{3360,false},{5040,true},{5280,false},{8640,true}};
+  for (uint32_t t = 0; t <= 8640; ++t) tick(tx, trace, t);
   assert(trace.edges.size() == expected.size());
   for (size_t i = 0; i < expected.size(); ++i) {
     assert(trace.edges[i].time == expected[i].time && trace.edges[i].high == expected[i].high);
   }
   // Restart during a pulse uses the new speed and a full seven-unit dark gap.
-  trace.now = 1730;
-  assert(tx.configure(make("I", 40), trace.now));
+  trace.now = 8650;
+  assert(tx.configure(make("I", 10), trace.now));
   assert(!trace.edges.back().high);
-  tick(tx, trace, 1939); assert(!trace.edges.back().high);
-  tick(tx, trace, 1940); assert(trace.edges.back().high);
-  tick(tx, trace, 1970); assert(!trace.edges.back().high);
-  tick(tx, trace, 1999); assert(!trace.edges.back().high);
-  tick(tx, trace, 2000); assert(trace.edges.back().high);
+  tick(tx, trace, 9489); assert(!trace.edges.back().high);
+  tick(tx, trace, 9490); assert(trace.edges.back().high);
+  tick(tx, trace, 9610); assert(!trace.edges.back().high);
+  tick(tx, trace, 9729); assert(!trace.edges.back().high);
+  tick(tx, trace, 9730); assert(trace.edges.back().high);
   // A delayed scheduler must not compress or emit a burst of missed pulses.
   size_t before = trace.edges.size();
-  tick(tx, trace, 10000); assert(trace.edges.size() == before + 1 && !trace.edges.back().high);
-  tick(tx, trace, 10000); assert(trace.edges.size() == before + 1);
+  tick(tx, trace, 100000); assert(trace.edges.size() == before + 1 && !trace.edges.back().high);
+  tick(tx, trace, 100000); assert(trace.edges.size() == before + 1);
   // Wraparound and minimum speed.
   const uint32_t start = UINT32_MAX - 100;
   trace.now = start;
-  assert(tx.configure(make("T", 5), start));
-  tick(tx, trace, start + 1679U); assert(!trace.edges.back().high);
-  tick(tx, trace, start + 1680U); assert(trace.edges.back().high);
-  tick(tx, trace, start + 2400U); assert(!trace.edges.back().high);
-  tick(tx, trace, start + 5760U); assert(trace.edges.back().high);
+  assert(tx.configure(make("T", 2), start));
+  tick(tx, trace, start + 4199U); assert(!trace.edges.back().high);
+  tick(tx, trace, start + 4200U); assert(trace.edges.back().high);
+  tick(tx, trace, start + 6000U); assert(!trace.edges.back().high);
+  tick(tx, trace, start + 14400U); assert(trace.edges.back().high);
   // Invalid settings interrupt an active pulse and stop the output.
 
   Settings invalid = make("E"); invalid.wpm = 0;
@@ -80,18 +80,18 @@ int main() {
   invalid = make("E"); invalid.message[0] = '#';
   assert(!tx.configure(invalid, 0));
   Settings normalized;
-  assert(normalizeSettings("  feliz   natal!  ", 25, normalized) == SettingsError::None);
+  assert(normalizeSettings("  feliz   natal!  ", 5, normalized) == SettingsError::None);
   assert(std::string(normalized.message) == "FELIZ NATAL!" && isCanonical(normalized));
-  assert(normalizeSettings(std::string(120, 'E'), 5, normalized) == SettingsError::None);
-  assert(normalizeSettings(std::string(121, 'E'), 25, normalized) == SettingsError::MessageLength);
-  assert(normalizeSettings("", 25, normalized) == SettingsError::EmptyMessage);
-  assert(normalizeSettings("   ", 25, normalized) == SettingsError::EmptyMessage);
+  assert(normalizeSettings(std::string(120, 'E'), 2, normalized) == SettingsError::None);
+  assert(normalizeSettings(std::string(121, 'E'), 5, normalized) == SettingsError::MessageLength);
+  assert(normalizeSettings("", 5, normalized) == SettingsError::EmptyMessage);
+  assert(normalizeSettings("   ", 5, normalized) == SettingsError::EmptyMessage);
   for (const auto& text : {std::string("coração"), std::string("E#E"), std::string("E\tE"), std::string("E\0E", 3)}) {
-    assert(normalizeSettings(text, 25, normalized) == SettingsError::UnsupportedCharacter);
+    assert(normalizeSettings(text, 5, normalized) == SettingsError::UnsupportedCharacter);
   }
-  assert(normalizeSettings("E", 4, normalized) == SettingsError::Speed);
-  assert(normalizeSettings("E", 41, normalized) == SettingsError::Speed);
-  assert(normalizeSettings("E", 40, normalized) == SettingsError::None);
+  assert(normalizeSettings("E", 1, normalized) == SettingsError::Speed);
+  assert(normalizeSettings("E", 11, normalized) == SettingsError::Speed);
+  assert(normalizeSettings("E", 10, normalized) == SettingsError::None);
   normalized.message[0] = 'e'; assert(!isCanonical(normalized));
   for (char& c : normalized.message) c = 'E';
   assert(!isCanonical(normalized));

@@ -17,7 +17,7 @@ with sync_playwright() as playwright:
     page.on("request", lambda request: activity_requests.append(request.url) if request.url.endswith("/api/activity") else None)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: external_requests.append(request.url) if not request.url.startswith(URL) else None)
-    response = page.request.post(URL + "/api/config", form={"message": "FELIZ NATAL!", "wpm": "25"})
+    response = page.request.post(URL + "/api/config", form={"message": "FELIZ NATAL!", "wpm": "5"})
     assert response.status == 200
     page.goto(URL)
     expect(page.locator("#message")).to_have_value("FELIZ NATAL!")
@@ -26,6 +26,10 @@ with sync_playwright() as playwright:
         page.set_viewport_size({"width": width, "height": height})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.screenshot(path=str(OUTPUT / f"ui-{label}.png"), full_page=True)
+    for control in ["#wpm", "#speed-range"]:
+        expect(page.locator(control)).to_have_attribute("min", "2")
+        expect(page.locator(control)).to_have_attribute("max", "10")
+        expect(page.locator(control)).to_have_attribute("step", "1")
     # Client validation: rejected data is not posted and remains editable.
     with page.expect_request(URL + "/api/activity"):
         page.locator("#message").fill("Feliz Natal, você!")
@@ -36,24 +40,35 @@ with sync_playwright() as playwright:
     page.locator("#save").click()
     expect(page.locator("#message-error")).to_have_text("Digite uma mensagem.")
     page.locator("#message").fill("  boas   festas!  ")
-    page.locator("#wpm").fill("41")
+    page.locator("#wpm").fill("1")
+    page.locator("#save").click()
+    expect(page.locator("#wpm-error")).to_have_text("Use um número inteiro entre 2 e 10.")
+    page.locator("#wpm").fill("11")
     page.locator("#save").click()
     expect(page.locator("#wpm-error")).to_be_visible()
-    page.locator("#wpm").fill("12.5")
+    page.locator("#wpm").fill("5.5")
     page.locator("#save").click()
     expect(page.locator("#wpm-error")).to_be_visible()
     assert len(activity_requests) == 1, "Rapid interactions must be throttled"
-    page.locator("#wpm").fill("12")
-    expect(page.locator("#speed-range")).to_have_value("12")
-    page.locator("#speed-range").fill("40")
-    expect(page.locator("#wpm")).to_have_value("40")
+    page.locator("#wpm").fill("2")
+    expect(page.locator("#speed-range")).to_have_value("2")
+    page.locator("#speed-range").fill("10")
+    expect(page.locator("#wpm")).to_have_value("10")
     page.locator("#save").click()
     expect(page.locator("#notice")).to_have_text("Configuração salva. O Wi-Fi será desligado e as luzes voltarão.")
     expect(page.locator("#message")).to_have_value("BOAS FESTAS!")
     expect(page.locator("#current-message")).to_have_text("BOAS FESTAS!")
     page.reload()
     expect(page.locator("#message")).to_have_value("BOAS FESTAS!")
-    expect(page.locator("#wpm")).to_have_value("40")
+    expect(page.locator("#wpm")).to_have_value("10")
+    # The minimum speed must save and restore as well as the maximum.
+    page.locator("#speed-range").fill("2")
+    expect(page.locator("#wpm")).to_have_value("2")
+    page.locator("#save").click()
+    expect(page.locator("#notice")).to_have_text("Configuração salva. O Wi-Fi será desligado e as luzes voltarão.")
+    page.reload()
+    expect(page.locator("#wpm")).to_have_value("2")
+    expect(page.locator("#speed-range")).to_have_value("2")
     # Long saved values must wrap on narrow displays.
     page.locator("#message").fill("E" * 120)
     page.locator("#save").click()
@@ -111,9 +126,11 @@ with sync_playwright() as playwright:
     assert not errors, errors
     assert not external_requests, external_requests
     # Native API checks through HTTP (not a fake JavaScript backend).
-    assert page.request.post(URL + "/api/config", form={"message": "Olá", "wpm": "25"}).status == 400
+    for invalid_speed in ["1", "11", "25", "5.5"]:
+        assert page.request.post(URL + "/api/config", form={"message": "SOS", "wpm": invalid_speed}).status == 400
+    assert page.request.post(URL + "/api/config", form={"message": "Olá", "wpm": "5"}).status == 400
     assert page.request.post(URL + "/api/config", data="x" * 1025, headers={"Content-Type": "application/x-www-form-urlencoded"}).status == 413
-    page.request.post(URL + "/api/config", form={"message": "FELIZ NATAL!", "wpm": "25"})
+    page.request.post(URL + "/api/config", form={"message": "FELIZ NATAL!", "wpm": "5"})
     page.reload()
     expect(page.locator("#message")).to_have_value("FELIZ NATAL!")
     # Render editable hardware drawings for visual inspection.

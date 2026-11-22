@@ -32,8 +32,9 @@ ConfigurationMode modes(services);
 }
 
 void setup() {
-  digitalWrite(MORSE_OUTPUT_PIN, LOW);
   pinMode(MORSE_OUTPUT_PIN, OUTPUT);
+  digitalWrite(MORSE_OUTPUT_PIN, LOW);
+  // Both the external C6 button and the onboard S3 BOOT button are active-low.
   pinMode(CONFIG_BUTTON_PIN, INPUT_PULLUP);
   Serial.begin(115200);
   Serial.println(configuration.begin() ? "Restored saved settings" : "Using default settings");

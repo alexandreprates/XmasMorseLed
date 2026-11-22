@@ -35,7 +35,9 @@ bool decodeSettings(const SettingsRecord& record, Settings& settings) {
   if (storedCrc != checksum(record)) return false;
   Settings candidate;
   const std::string_view message(reinterpret_cast<const char*>(record.data() + 8), record[6]);
-  if (normalizeSettings(message, record[5], candidate) != SettingsError::None
+  // Version 1 previously allowed 5-40 WPM. Retain its message without rewriting Flash.
+  const uint8_t wpm = record[5] > MAX_WPM && record[5] <= 40 ? MAX_WPM : record[5];
+  if (normalizeSettings(message, wpm, candidate) != SettingsError::None
       || message != candidate.message) return false;
   settings = candidate;
   return true;

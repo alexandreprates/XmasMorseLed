@@ -1,6 +1,65 @@
-# Version 2 validation
+# Validation record
 
-Validation date: 2026-10-04. These results describe software checks on the development machine, not a hardware certification.
+Initial validation date: 2026-10-04. Later checks are dated separately below. These results describe software checks on the development machine, not a hardware certification.
+
+## Speed range 2-10 WPM and bench update
+
+Validated on 2026-11-22, after the green-indicator update below:
+
+- UI slider, numeric input, scale labels, client validation, API validation and playback now use integer **2-10 WPM** (PPM on the page), with **5 WPM** as the default. Valid legacy version-1 records with speeds of 11-40 retain their message and restore at 10 WPM without automatic Flash writes. Corrupt records and invalid speeds still fail validation.
+- All eight ASan/UBSan suites passed, including C6/S3 runtime variants. Updated explicit Morse traces cover 2/5/10 WPM, rollover, symbol/letter/word/repetition gaps and restart. Persistence tests use independent CRC fixtures for the new default and legacy 11/25/40 WPM records, verify message preservation, unchanged-save write avoidance and saving/restoring 2 WPM.
+- Chromium integration passed at 1440x900, 1024x768, 390x844 and 320x740. Both speed endpoints save and reload; 1/11 WPM and fractional input are rejected; controls stay synchronized. Existing validation, error, offline/retry, activity, duplicate submission and no-external-request checks also passed. Desktop and mobile screenshots were inspected with the 2/10 labels visible and no clipping/overflow. The isolated preview server and browser were stopped afterward.
+- Both firmware targets compiled. S3 app Flash: **939,985 / 1,310,720 bytes**, static RAM **45,240 / 327,680 bytes**. C6 app Flash: **1,049,790 / 1,310,720 bytes**, static RAM **42,716 / 327,680 bytes**, using the documented local staging-toolchain PATH.
+- Flashed the connected S3 with all four image hashes verified and NVS preserved. Software reset confirmed `SPI_FAST_FLASH_BOOT` and `Restored saved settings` over USB Serial without RGB initialization failure, panic or brownout during the eight-second observation. The ignored receipt is `test-results/s3-speed-range-flash.json`.
+
+Screenshots remain under `test-results/ui-*.png`. Current guides and physical timing checklists now use 2/5/10 WPM; earlier dated validation records describe the historical range. Real radio/page behavior, physical power-cycle restoration and oscilloscope timing still require bench acceptance.
+
+## Green Wi-Fi indicator and connected-board update
+
+Validated on 2026-11-22, after the initial bench upload below:
+
+- The S3 builtin RGB LED displays steady green while configuration Wi-Fi is enabled and returns to white Morse pulses after radio shutdown. GPIO13 stays low throughout radio activity. An atomic radio flag is published after successful AP-mode enable and cleared only after Wi-Fi mode OFF succeeds. The Morse worker owns all RGB writes, and a resume request cannot override an active-radio indication.
+- All eight native ASan/UBSan suites passed, with both runtime variants. RGB recordings cover steady green across repeated sessions, black restart gaps, resumed white pulses, rejected updates and resume attempts during radio activity. Production HTTP adapter tests cover radio notifications through startup cleanup/retry, DNS failure, saving, HTTP shutdown failure and radio shutdown failure.
+- Both firmware targets compiled. S3 app Flash: **939,849 / 1,310,720 bytes**, static RAM **45,240 / 327,680 bytes**. C6 app Flash: **1,049,668 / 1,310,720 bytes**, static RAM **42,716 / 327,680 bytes**, using the documented local staging-toolchain PATH.
+- Flashed the updated S3 through `/dev/ttyACM0` with all four image hashes verified, preserving NVS. USB re-enumerated as `/dev/ttyACM1` during reset recovery. A final hard reset with BOOT control deasserted confirmed `SPI_FAST_FLASH_BOOT` and `Restored saved settings`; eight seconds of serial observation showed no RGB initialization failure, panic or brownout report. All serial handles were closed.
+- Ignored `test-results/s3-green-wifi-flash.json` records the uploaded firmware hash and startup evidence. Local documentation links, diff checks and preservation of the user's existing perfboard edits passed.
+
+Actual LED color and physical BOOT/Wi-Fi transitions still require user observation. Native recordings validate output commands, not RGB electrical behavior or real FreeRTOS timing. The prior first-upload receipt remains separate.
+
+## First connected S3 bench upload
+
+Validated on 2026-11-22 after the software-only checks below. The user explicitly authorized flashing the connected board.
+
+- Uploaded `esp32-s3-supermini` through `/dev/ttyACM0`. Esptool identified ESP32-S3 QFN56 revision v0.2 with embedded 4 MB XMC Flash and 2 MB PSRAM. The firmware does not enable PSRAM.
+- Esptool verified the hashes of all four programmed images (bootloader, partition table, boot-app selector and application). No full-chip erase or settings reset was performed.
+- Initial serial observation exposed a GPIO write before `pinMode(OUTPUT)`. Corrected the order in setup and runtime initialization, strengthened the recording fake to reject writes before output configuration, reran all eight ASan/UBSan suites including both runtime variants, rebuilt both firmware targets and uploaded the corrected S3 image.
+- Final software reset confirmed `SPI_FAST_FLASH_BOOT` and `Restored saved settings` over USB Serial. A ten-second observation contained no GPIO initialization warning, panic or brownout report. All serial handles were closed after checking startup. Upload hash and startup results are recorded in ignored `test-results/s3-bench-flash.json`.
+
+This confirms upload, chip/Flash identity and application startup after software reset. Visible RGB blinking, physical BOOT operation, radio/portal behavior, real power-cycle persistence, pulse timing and external circuit measurements still need bench observation. A successful serial boot does not establish those results.
+
+## S3 builtin LED mirror verification
+
+Validated on 2026-11-22, after the S3 variant checks below:
+
+- The S3 environment enables `MORSE_MIRROR_BUILTIN_LED=1`. Production runtime startup and every Morse edge write both GPIO13 and Arduino's `LED_BUILTIN` alias. The pinned core translates the alias to RGB GPIO48 through its RMT driver; it is not treated as a plain GPIO LED. C6 does not enable the mirror.
+- All eight native suites passed with ASan/UBSan. The native runner now executes the runtime suite twice: C6 output only, and S3 GPIO13 plus builtin LED mirror. Recording fakes verify matching pulse/gap traces, shutdown on queue/task initialization failure, pause acknowledgement with both outputs off, interrupted/restarted messages, and preservation of playback on rejected settings. The fake deliberately uses the synthetic builtin alias rather than raw GPIO48.
+- S3 firmware compiled: app Flash **939,733 / 1,310,720 bytes**; static RAM **45,240 / 327,680 bytes**. Updated firmware and factory images are under `.pio/build/esp32-s3-supermini/`.
+- C6 firmware rebuilt with the mirror disabled: app Flash **1,049,610 / 1,310,720 bytes**; static RAM **42,716 / 327,680 bytes**, using the documented local staging-toolchain PATH.
+
+The fakes check calls to the Arduino API, not actual RMT transmission, RGB hardware or physical pulse timing. The exact SuperMini RGB wiring and the [bare-board bench procedure](build.md#bench-test-with-the-s3-onboard-led) remain physically unverified. This software-only checkpoint preceded the connected-board upload recorded above.
+
+## ESP32-S3 SuperMini variant verification
+
+Validated on 2026-11-22:
+
+- Added `esp32-s3-supermini` alongside the unchanged C6 pin assignments and default environment. S3 uses onboard BOOT/GPIO0 as the active-low configuration input and GPIO13 as the BC337 output.
+- All eight native C++ suites passed with AddressSanitizer and UndefinedBehaviorSanitizer. The production runtime suite also passed when compiled with `MORSE_OUTPUT_PIN=13`, exercising the S3 output assignment, pause acknowledgement, restart, queue ownership and failure paths.
+- S3 firmware compiled with the pinned pioarduino 55.03.312-1 / Arduino-ESP32 3.3.12 / ESP-IDF 5.5.5 packages. Reported app Flash: **939,709 / 1,310,720 bytes**; static RAM: **45,240 / 327,680 bytes**. No PSRAM is enabled or required.
+- The S3 DevKitC base profile's 8 MB default is overridden to 4 MB Flash with `default.csv` partitions. Decoded the generated partition table and verified every partition ends within 4 MB. Firmware and factory images were generated under `.pio/build/esp32-s3-supermini/`.
+- C6 firmware also compiled: app Flash **1,049,610 / 1,310,720 bytes**; static RAM **42,716 / 327,680 bytes**. The normal local command still encounters the previously documented missing RISC-V compiler; verification used the process-scoped staging-toolchain PATH described below, without changing project settings or shared packages for that workaround.
+- Local documentation links/anchors, SVG XML and `git diff --check` passed. The existing C6 drawings were retained and explicitly scoped in the guides; the user's uncommitted perfboard edits were preserved byte-for-byte.
+
+No browser tests were rerun because the page and API behavior did not change. At this software-only checkpoint, no upload or physical S3 test had been performed. The later connected-board checkpoint above records the subsequently completed upload and startup checks; the remaining behavior needs device testing.
 
 ## Button configuration mode verification
 
@@ -42,7 +101,8 @@ Build report after captive-portal integration: app Flash **1,047,458 / 1,310,720
 
 ```sh
 ./scripts/test_native.sh
-.venv/bin/pio run
+.venv/bin/pio run -e esp32-c6-supermini
+.venv/bin/pio run -e esp32-s3-supermini
 .venv/bin/python scripts/preview.py
 # In another terminal:
 .venv/bin/python tests/browser/check_ui.py
@@ -54,12 +114,12 @@ The native runner requires Bash and a C++17 compiler with AddressSanitizer and U
 
 ## Pending physical acceptance
 
-- Confirm ESP32-C6 chip/4 MB Flash, actual GPIO0/GPIO1 and USB 5 V header mapping on the selected SuperMini.
+- Confirm the selected chip and at least 4 MB Flash, USB 5 V header mapping and variant pins: C6 GPIO0 output/GPIO1 external button; S3 GPIO13 output/GPIO0 onboard BOOT. No exact S3 board schematic or physical pin layout has been verified.
 - Flash over USB; exercise BOOT/RESET recovery and startup from a wall supply without a host.
 - Verify the BC337 manufacturer pinout, tree/white-star LED ratings, currents, brightness, temperatures and supply stability. Follow the [hardware checklist](hardware/README.md).
-- Confirm tree off during boot/reset and star always on. Verify Wi-Fi is off at boot, button entry pauses the tree before radio startup, and save/cancel/timeout stop the radio before playback. Scope 5/25/40-WPM pulses after resuming.
-- Scope the 5 V and 3.3 V rails during Wi-Fi startup and Flash writes, with the tree off/star on. Record supply minima and reset causes. Turning off the tree does not correct an inadequate 3.3 V regulator. Exercise startup with the button held, release/hold behavior and repeated sessions.
-- Hold the GPIO1 button for two seconds and connect a real phone to the open AP, including its “no internet” behavior; verify the page and error recovery.
+- Confirm tree off during boot/reset and star always on. Verify Wi-Fi is off at boot, button entry pauses the tree before radio startup, and save/cancel/timeout stop the radio before playback. Scope 2/5/10-WPM pulses after resuming.
+- Scope the 5 V and 3.3 V rails during Wi-Fi startup and Flash writes, with the tree off/star on. Record supply minima and reset causes. Turning off the tree does not correct an inadequate 3.3 V regulator. Exercise release/hold behavior and repeated sessions. On S3, distinguish BOOT held at reset (ROM download mode) from a long press after normal startup (configuration mode).
+- Hold the configuration button for two seconds (C6 external GPIO1 switch, S3 onboard BOOT/GPIO0) and connect a real phone to the open AP, including its “no internet” behavior; verify the page and error recovery.
 - On Android, iOS and Windows, test first join and reconnect: automatic portal/sign-in notification, saving inside the portal window, and manual `http://192.168.4.1` access when automatic detection does not appear. Confirm staying connected to the local network without internet.
 - Confirm a DHCP client receives DNS `192.168.4.1`; while connected, `nslookup example.com 192.168.4.1` should return the AP IPv4 address. `curl -i http://192.168.4.1/generate_204` should return `302` with `Location: http://192.168.4.1/`; the root should return HTML and `/api/config` JSON.
 - Save changed settings, physically remove/reapply power, and confirm NVS restoration. Check repeated saves and latest-message application on the device.
