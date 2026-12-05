@@ -81,7 +81,9 @@ The existing string is estimated at 50 mA. Keep BC337 on both variants so the 3.
 
 Sources: [Espressif ESP32-C6 datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-c6_datasheet_en.pdf), [Espressif ESP32-S3 datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf).
 
-## Required bench acceptance (pending)
+## Required bench acceptance (partial)
+
+On 2026-12-05 the S3 variant passed a functional breadboard check (portal, Morse playback, speed changes, cancel/inactivity exit and persistence across power removal) and then a basic functional check after being soldered on perfboard. Load currents (step 3) and the other measurements have not been recorded, and the C6 variant remains untested. See the [validation record](../validation.md#s3-soldered-perfboard-functional-acceptance).
 
 1. With power disconnected, verify polarity, resistor values and no short between 5V and GND. Verify Q1 collector/base/emitter against its datasheet.
 2. With the LED branches disconnected, power U1 by USB. Confirm the header 5V/GND mapping, 3.3 V regulation and the variant's output/button pins (C6: GPIO0/GPIO1; S3: GPIO13/onboard BOOT at GPIO0). Confirm chip identity and at least 4 MB Flash using the upload tool. Do not infer these facts from a different board's schematic.

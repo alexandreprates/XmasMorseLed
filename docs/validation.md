@@ -2,6 +2,29 @@
 
 Initial validation date: 2026-10-04. Later checks are dated separately below. These results describe software checks on the development machine, not a hardware certification.
 
+## S3 soldered perfboard functional acceptance
+
+Reported by the user on 2026-12-05, after the breadboard check below:
+
+- The ESP32-S3 circuit was rebuilt on perfboard with all components soldered.
+- Basic operation was confirmed on the soldered assembly: the configuration portal, Morse playback of the saved message and persistence of saved settings.
+- Load currents were not measured.
+
+The current measurements in [bench acceptance](hardware/README.md#required-bench-acceptance-partial) step 3 are still required before declaring the tree and star resistor values approved. The C6 variant remains physically untested.
+
+## S3 breadboard functional acceptance
+
+Reported by the user on 2026-12-05, after the software checks below:
+
+- The ESP32-S3 SuperMini variant was assembled on a solderless breadboard with the tree output circuit and powered for a functional check.
+- Configuration mode worked through the physical BOOT button: the open access point and captive portal page were reachable, and saving returned to playback.
+- The tree output blinked the saved message in Morse, and different saved speeds changed the playback rate.
+- Cancelling configuration with the button and exiting after inactivity both returned to the saved message.
+- The saved message and speed survived a full power removal and restart.
+- No measurement values or equipment were recorded for this check.
+
+These were observations by the user, not instrumented timing captures. The recorded measurement values required by [bench acceptance](hardware/README.md#required-bench-acceptance-partial) are still pending.
+
 ## Speed range 2-10 WPM and bench update
 
 Validated on 2026-11-22, after the green-indicator update below:

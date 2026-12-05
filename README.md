@@ -52,7 +52,7 @@ On the S3, the onboard programmable RGB LED blinks the message during playback a
 
 Want to make one? Start with the [parts and assembly guide](docs/hardware/README.md), then follow the [firmware setup and USB upload guide](docs/build.md). The [circuit diagram](docs/hardware/schematic.svg) and [perfboard layout](docs/hardware/perfboard.svg) show the C6 connections. The [S3 bench schematic](docs/hardware/schematics.png) records the single-LED test circuit; read its capacitor correction in the assembly guide. For the S3 tree circuit, follow the variant wiring table; header positions differ and the external switch is omitted.
 
-**Still on the workbench:** the current circuit design needs physical validation. Check the board connections and follow the [hardware checklist](docs/hardware/README.md#required-bench-acceptance-pending) before powering the assembled lights.
+**Working on the workbench:** the ESP32-S3 version has been built on a breadboard and then soldered on perfboard, and the portal, blinking message and saved settings all work. Current measurements and the C6 version are still pending, so check the board connections and follow the [hardware checklist](docs/hardware/README.md#required-bench-acceptance-partial) before powering the assembled lights.
 
 ## 📚 For curious tinkerers
 
